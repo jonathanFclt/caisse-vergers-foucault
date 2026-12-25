@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#3f6b2a">
+<link rel="manifest" href="manifest-bilan.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bilan – Les Vergers Foucault</title>
+<script>
+  try { if (localStorage.getItem("vf_theme") === "sombre") document.documentElement.classList.add("sombre"); } catch (e) {}
+</script>
+<style>
+  :root {
+    --vert: #3f6b2a; --vert-clair: #e8f0e1; --fond: #f7f5ef; --texte: #222;
+    --gris: #6b6b6b; --bord: #d9d4c7; --rouge: #b3261e; --blanc: #fff; --fond-alerte: #fdecea;
+    color-scheme: light;
+  }
+  :root.sombre {
+    --vert: #5a9a3c; --vert-clair: #24361b; --fond: #16181a; --texte: #ececec; --gris: #a5a5a5;
+    --bord: #3a3d40; --rouge: #ef6b62; --blanc: #23262a; --fond-alerte: #3a1f1d; color-scheme: dark;
+  }
+  :root.sombre header { background: #2b4a1d; }
+  :root.sombre .carte .prix { color: #8fcf6c; }
+  input, select { background: var(--blanc); color: var(--texte); }
+  .btn-theme { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.4);
+               width: 46px; min-height: 46px; padding: 0; font-size: 20px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fond); color: var(--texte); font-size: 18px; }
+  header { background: var(--vert); color: #fff; padding: 8px 16px;
+           display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  header h1 .logo { width: 38px; height: 38px; flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  header .sous { font-size: 15px; opacity: .85; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .barre { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .barre h2 { margin: 0; flex: 1; font-size: 21px; }
+  button { font: inherit; border: none; border-radius: 10px; padding: 12px 18px; cursor: pointer;
+           min-height: 48px; }
+  .btn-principal { background: var(--vert); color: #fff; font-weight: 600; }
+  .btn-secondaire { background: var(--blanc); color: var(--texte); border: 1px solid var(--bord); }
+  .btn-danger { background: var(--blanc); color: var(--rouge); border: 1px solid var(--rouge); }
+  .categorie { margin-bottom: 22px; }
+  .categorie h3 { margin: 0 0 8px; font-size: 16px; text-transform: uppercase; letter-spacing: .05em;
+                  color: var(--gris); }
+  .categorie h3 { display: flex; align-items: center; gap: 10px; }
+  .categorie h3 .icone { font-size: 28px; line-height: 1; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .carte { position: relative; overflow: hidden; cursor: pointer; text-align: left;
+           display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+           min-height: 88px; padding: 12px 14px 10px; border-radius: 14px;
+           background: linear-gradient(180deg, color-mix(in srgb, var(--c, var(--vert)) 16%, var(--blanc)) 0%,
+                                       color-mix(in srgb, var(--c, var(--vert)) 6%, var(--blanc)) 100%);
+           border: 1px solid color-mix(in srgb, var(--c, var(--vert)) 40%, var(--bord));
+           box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 3px 8px rgba(0,0,0,.06);
+           transition: transform .08s ease, box-shadow .08s ease; color: var(--texte); }
+  .carte::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c, var(--vert)); }
+  .carte:active { transform: scale(.95); box-shadow: 0 0 0 rgba(0,0,0,0); }
+  .carte .nom { font-weight: 650; font-size: 19px; line-height: 1.2; }
+  .carte .prix { display: flex; align-items: baseline; gap: 4px; font-size: 22px; font-weight: 800; color: var(--vert); }
+  .carte .prix small { font-size: 14px; font-weight: 500; color: var(--gris); }
+  .carte .badge-kg { position: absolute; right: 8px; bottom: 8px; font-size: 11px; font-weight: 800; letter-spacing: .04em;
+                     padding: 2px 6px; border-radius: 6px; background: var(--c, var(--vert)); color: #fff; opacity: .85; }
+  .carte.ajoute { animation: ajoute .45s ease; }
+  @keyframes ajoute { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vert) 70%, transparent); }
+                      100% { box-shadow: 0 0 0 12px transparent; } }
+  .carte.inactif { opacity: .45; }
+  .vide { padding: 30px; text-align: center; color: var(--gris); background: var(--blanc);
+          border: 1px dashed var(--bord); border-radius: 12px; }
+  /* Fenêtre d'édition */
+  .voile { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none;
+           align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .voile.ouvert { display: flex; }
+  .fenetre { background: var(--blanc); border-radius: 16px; padding: 22px; width: 100%; max-width: 520px;
+             max-height: 95vh; overflow: auto; }
+  .fenetre h2 { margin: 0 0 16px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 16px; }
+  input[type=text], input[type=number], select {
+    font: inherit; width: 100%; padding: 12px; border: 1px solid var(--bord); border-radius: 10px; min-height: 50px; }
+  .choix { display: flex; gap: 10px; }
+  .choix label { flex: 1; margin: 0; font-weight: 400; border: 1px solid var(--bord); border-radius: 10px;
+                 padding: 12px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .choix input { width: 22px; height: 22px; }
+  .choix label:has(input:checked) { border-color: var(--vert); background: var(--vert-clair); font-weight: 600; }
+  .couleurs { display: flex; gap: 10px; flex-wrap: wrap; }
+  .couleurs button { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%;
+                     border: 3px solid transparent; }
+  .couleurs button.choisi { border-color: var(--texte); }
+  .case { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-weight: 400; }
+  .case input { width: 24px; height: 24px; }
+  .actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  .actions .espace { flex: 1; }
+  .erreur { color: var(--rouge); font-size: 15px; margin-top: 8px; min-height: 18px; }
+  .confirmation { background: var(--fond-alerte); border: 1px solid var(--rouge); border-radius: 10px; padding: 12px;
+                  margin-top: 16px; display: none; }
+  .confirmation.ouvert { display: block; }
+  .note { color: var(--gris); font-size: 15px; margin-top: 30px; }
+
+  /* Menu et lieu */
+  .entete-droite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  nav.menu { display: flex; gap: 6px; background: rgba(0,0,0,.18); padding: 5px; border-radius: 12px; }
+  nav.menu button { background: transparent; color: #fff; font-weight: 600; min-height: 44px; padding: 8px 16px; }
+  nav.menu button.actif { background: #fff; color: #2b4a1d; }
+  .sel-lieu { width: auto; min-height: 46px; padding: 6px 40px 6px 14px; font: inherit; font-weight: 700; font-size: 17px;
+              background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%232b4a1d' stroke-width='2.5' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;
+              color: #2b4a1d; border: 2px solid #ffe14d; border-radius: 10px; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  :root.sombre .sel-lieu { background-color: #fff; color: #2b4a1d; }
+  .vue { display: none; }
+  .vue.active { display: block; }
+
+  /* Écran de caisse */
+  #vueCaisse.active { display: grid; grid-template-columns: 1fr minmax(400px, 36%); gap: 12px; align-items: stretch;
+                      max-width: none; height: calc(100vh - 70px); padding: 10px; }
+  .zone-articles { overflow: auto; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; padding-right: 2px;
+                   gap: 10px 14px; }
+  .zone-articles .categorie { margin: 0; flex: 0 1 auto; }
+  .zone-articles .categorie h3 { font-size: 13px; margin-bottom: 4px; gap: 6px; }
+  .zone-articles .categorie h3 .icone { font-size: 20px; }
+  .zone-articles .grille { display: flex; flex-wrap: wrap; gap: 8px; }
+  .zone-articles .carte { width: 144px; min-height: 76px; padding: 10px 10px 8px; }
+  .zone-articles .carte .nom { font-size: 15px; line-height: 1.2; }
+  .zone-articles .carte .prix { font-size: 18px; }
+  .zone-articles .carte .prix small { font-size: 13px; }
+  .panneau { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 10px 12px;
+             display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .ticket-titre { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
+  .ticket-titre small { font-weight: 400; color: var(--gris); font-size: 14px; flex: 1; }
+  .ticket-titre button { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+  .lignes { flex: 1; overflow: auto; min-height: 100px; border-top: 1px solid var(--bord); border-bottom: 1px solid var(--bord); }
+  .ligne { display: grid; grid-template-columns: 1fr auto 36px; gap: 10px; align-items: center;
+           padding: 5px 2px; border-bottom: 1px dashed var(--bord); }
+  .ligne:last-child { border-bottom: none; }
+  .ligne .l-nom { font-weight: 600; font-size: 16px; line-height: 1.2; }
+  .ligne .l-detail { color: var(--gris); font-size: 13.5px; }
+  .ligne .l-total { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .ligne button { min-height: 34px; height: 34px; width: 34px; padding: 0; background: transparent;
+                  color: var(--rouge); font-size: 18px; border: 1px solid var(--bord); }
+  .groupe-titre { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+                  color: var(--gris); padding: 8px 2px 2px; }
+  .sous-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px;
+                background: var(--vert-clair); border-radius: 8px; padding: 5px 10px; margin: 4px 0 6px; }
+  .sous-total span:last-child { color: var(--vert); }
+  .ticket-vide { color: var(--gris); text-align: center; padding: 24px 8px; font-size: 16px; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; font-weight: 700; }
+  .total .montant { font-size: 34px; color: var(--vert); }
+  .total { gap: 10px; align-items: center; }
+  .resume-st { flex: 1; display: flex; flex-direction: column; align-items: flex-end; font-size: 14px;
+               font-weight: 600; color: var(--gris); line-height: 1.35; }
+  .resume-st b { color: var(--texte); }
+  .bas-caisse { display: flex; flex-direction: column; gap: 6px; }
+  .afficheur { display: flex; align-items: center; gap: 10px; background: var(--fond); cursor: pointer;
+               border: 2px solid var(--bord); border-radius: 10px; padding: 2px 12px; min-height: 44px; }
+  .afficheur .valeur { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; order: 3; }
+  .afficheur .aide { color: var(--gris); font-size: 13px; }
+  .afficheur.alerte { border-color: var(--rouge); }
+  .afficheur.alerte .aide { color: var(--rouge); font-weight: 600; }
+  .pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pave button { font-size: 26px; font-weight: 600; min-height: 50px; background: var(--fond);
+                 border: 1px solid var(--bord); color: var(--texte); padding: 0; }
+  .pave button:active { background: var(--vert-clair); }
+  .pave .p-c { color: var(--rouge); }
+  /* Étape 3 : tickets en attente et encaissement */
+  .attente { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-height: 96px; overflow-y: auto; }
+  .attente:empty { display: none; }
+  .attente .lib { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--gris); white-space: nowrap; }
+  .puce { flex: none; min-height: 40px; padding: 4px 12px; border-radius: 20px; font-size: 14px; font-weight: 600;
+          background: #fff4d6; color: #5c4400; border: 1px solid #e9c46a; white-space: nowrap; }
+  :root.sombre .puce { background: #3a3220; color: #f3d98b; border-color: #6b5a2a; }
+  .puce b { font-weight: 800; }
+  .champ-client { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 6px 10px; min-height: 38px;
+                  border: 1px dashed var(--bord); border-radius: 8px; background: transparent; color: var(--texte); }
+  .ticket-titre .num { white-space: nowrap; }
+  .actions-caisse { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+  .actions-caisse button { min-height: 40px; font-size: 15px; font-weight: 700; white-space: nowrap; padding: 4px 10px; }
+  .btn-attente { background: #fff4d6; color: #5c4400; border: 1px solid #e9c46a; }
+  :root.sombre .btn-attente { background: #3a3220; color: #f3d98b; border-color: #6b5a2a; }
+  .btn-encaisser { background: var(--vert); color: #fff; }
+  .btn-encaisser:disabled, .btn-attente:disabled { opacity: .4; cursor: default; }
+  .fenetre.large { max-width: 760px; }
+  .partie { border: 1px solid var(--bord); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+  .partie.ok { border-color: var(--vert); background: var(--vert-clair); }
+  .valider-partie { width: 100%; margin-top: 10px; min-height: 48px; }
+  .valider-partie:disabled { opacity: .35; cursor: default; }
+  .note.deja { color: var(--vert); font-weight: 700; }
+  .partie-tete { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 19px; }
+  .partie-tete .m { font-size: 26px; color: var(--vert); }
+  .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .modes button { background: var(--fond); border: 2px solid var(--bord); color: var(--texte); font-weight: 700; font-size: 18px; }
+  .modes button.choisi { border-color: var(--vert); background: var(--vert); color: #fff; }
+  .especes { margin-top: 10px; display: none; }
+  .especes.ouvert { display: block; }
+  .especes .billets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .especes .billets button.piece { border-radius: 999px; background: #fbf1d0; color: #5c4400; border-color: #e0c56e; }
+  :root.sombre .especes .billets button.piece { background: #3a3220; color: #f3d98b; border-color: #6b5a2a; }
+  .especes .billets button.billet { background: #e3eefa; color: #1d3f63; border-color: #9fbbd9; }
+  :root.sombre .especes .billets button.billet { background: #1d2a38; color: #a9c8ea; border-color: #35506d; }
+  .especes .billets button { padding: 6px 4px; font-size: 16px; background: var(--fond); border: 1px solid var(--bord); color: var(--texte); font-weight: 600; }
+  .especes .recu { display: flex; justify-content: space-between; margin-top: 8px; font-size: 17px; }
+  .detail-recu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; min-height: 0; }
+  .detail-recu .lib-det { font-size: 15px; color: var(--gris); font-weight: 600; }
+  .detail-recu .plus { color: var(--gris); font-weight: 700; }
+  .detail-recu .jeton { min-height: 34px; padding: 2px 10px; font-size: 15px; font-weight: 700; border: 1px solid; border-radius: 8px; }
+  .detail-recu .jeton.piece { border-radius: 999px; background: #fbf1d0; color: #5c4400; border-color: #e0c56e; }
+  .detail-recu .jeton.billet { background: #e3eefa; color: #1d3f63; border-color: #9fbbd9; }
+  :root.sombre .detail-recu .jeton.piece { background: #3a3220; color: #f3d98b; border-color: #6b5a2a; }
+  :root.sombre .detail-recu .jeton.billet { background: #1d2a38; color: #a9c8ea; border-color: #35506d; }
+  .especes .rendu { font-weight: 800; font-size: 22px; color: var(--vert); }
+  .especes .rendu.manque { color: var(--rouge); }
+  .btn-liste-attente { min-height: 36px; padding: 4px 12px; font-weight: 700; font-size: 14px;
+                       background: #fff4d6; color: #5c4400; border: 1px solid #e9c46a; }
+  :root.sombre .btn-liste-attente { background: #3a3220; color: #f3d98b; border-color: #6b5a2a; }
+  .btn-liste-attente:disabled { opacity: .45; cursor: default; }
+  .btn-liste-attente .compte { display: inline-block; min-width: 24px; padding: 0 7px; margin-left: 4px; border-radius: 12px;
+                               background: #e9a400; color: #fff; }
+  .fenetre.pleine { max-width: 1100px; height: 92vh; display: flex; flex-direction: column; }
+  .fenetre-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .fenetre-tete h2 { margin: 0; flex: 1; }
+  .grille-attente { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+                    gap: 12px; align-content: start; }
+  .carte-attente { border: 1px solid var(--bord); border-top: 6px solid #e9a400; border-radius: 14px; padding: 12px 14px;
+                   background: var(--blanc); display: flex; flex-direction: column; gap: 8px; }
+  .carte-attente .ca-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .carte-attente .anniv { font-size: 30px; font-weight: 800; letter-spacing: .02em; }
+  .carte-attente .ca-total { font-size: 24px; font-weight: 800; color: var(--vert); }
+  .carte-attente .ca-info { color: var(--gris); font-size: 14px; }
+  .carte-attente .ca-nom { font-weight: 700; font-size: 16px; }
+  .carte-attente ul { margin: 0; padding: 0 0 0 18px; font-size: 14.5px; max-height: 120px; overflow: auto; }
+  .carte-attente .ca-st { display: flex; gap: 12px; font-size: 14px; font-weight: 600; }
+  .carte-attente .ca-actions { display: flex; gap: 8px; margin-top: auto; }
+  .carte-attente .ca-actions { display: grid; grid-template-columns: 1.4fr 1fr; }
+  .carte-attente .ca-actions button { min-height: 44px; padding: 6px 8px; font-size: 15px; font-weight: 700; }
+  .carte-attente .ca-actions .btn-encaisser { grid-column: 1 / -1; min-height: 50px; font-size: 17px; }
+  #voileEnc { z-index: 20; }
+  .attente-vide { color: var(--gris); text-align: center; padding: 40px; }
+  .doublon { border-top-color: var(--rouge); }
+  .fenetre.anniv-f { max-width: 420px; }
+  .anniv-affiche { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 48px; font-weight: 800;
+                   font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+  .anniv-affiche .case-a { min-width: 90px; text-align: center; border-bottom: 4px solid var(--bord); padding: 0 6px; }
+  .anniv-affiche .case-a.active { border-color: var(--vert); }
+  .anniv-legende { display: flex; justify-content: center; gap: 70px; color: var(--gris); font-size: 14px; }
+  .anniv-pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .anniv-pave button { min-height: 58px; font-size: 26px; font-weight: 700; background: var(--fond); border: 1px solid var(--bord); color: var(--texte); }
+  /* Étape 4 : bilan */
+  #vueBilan { max-width: 1200px; margin: 0 auto; padding: 14px 18px 40px; }
+  .filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .filtres .seg { display: flex; gap: 4px; background: var(--blanc); border: 1px solid var(--bord); border-radius: 12px; padding: 4px; }
+  .filtres .seg button { min-height: 40px; padding: 6px 12px; font-size: 15px; background: transparent; color: var(--texte); font-weight: 600; }
+  .filtres .seg button.actif { background: var(--vert); color: #fff; }
+  .filtres input[type=date], .filtres select { width: auto; min-height: 44px; padding: 6px 10px; font-size: 15px; }
+  .filtres .espace { flex: 1; }
+  .periode-lib { font-size: 15px; color: var(--gris); margin: -6px 0 12px; }
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tuile { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 12px 14px; }
+  .tuile .t-lib { font-size: 13px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; }
+  .tuile .t-val { font-size: 28px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tuile .t-sous { font-size: 13.5px; color: var(--gris); margin-top: 2px; }
+  .tuile.principale { background: var(--vert); border-color: var(--vert); color: #fff; }
+  .tuile.principale .t-lib, .tuile.principale .t-sous { color: rgba(255,255,255,.85); }
+  .blocs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .bloc { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
+  .bloc h3 { margin: 0 0 10px; font-size: 17px; }
+  .bloc.large { grid-column: 1 / -1; }
+  .bloc { overflow-x: auto; }
+  table.tab { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+  table.tab th { text-align: left; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--gris);
+                 border-bottom: 1px solid var(--bord); padding: 6px 6px; }
+  table.tab td { border-bottom: 1px dashed var(--bord); padding: 7px 6px; vertical-align: middle; }
+  table.tab td.n, table.tab th.n { text-align: right; white-space: nowrap; }
+  table.tab tr.tot td { font-weight: 800; border-bottom: none; border-top: 2px solid var(--bord); }
+  table.tab tr.annulee td { text-decoration: line-through; color: var(--gris); }
+  table.tab tr.annulee td:last-child { text-decoration: none; }
+  .barre-cell { width: 34%; }
+  #tabVentes td { white-space: nowrap; }
+  #tabVentes td.art { white-space: normal; min-width: 220px; }
+  .barre-h { height: 14px; background: var(--vert); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .colonnes { display: flex; align-items: flex-end; gap: 10px; height: 200px; padding: 8px 4px 0; border-bottom: 1px solid var(--bord);
+              overflow-x: auto; }
+  .colonne { flex: 1 0 46px; max-width: 90px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .colonne .c-val { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; white-space: nowrap; }
+  .colonne .c-barre { width: 70%; background: var(--vert); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .colonne:hover .c-barre { filter: brightness(1.15); }
+  .etiquettes { display: flex; gap: 10px; padding: 4px 4px 0; overflow-x: hidden; }
+  .etiquettes span { flex: 1 0 46px; max-width: 90px; text-align: center; font-size: 12.5px; color: var(--gris); }
+  .vide-bilan { text-align: center; color: var(--gris); padding: 40px; background: var(--blanc); border: 1px dashed var(--bord); border-radius: 14px; }
+  .mini { min-height: 34px; padding: 3px 10px; font-size: 13.5px; }
+  .badge-lieu { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--vert-clair); white-space: nowrap; }
+  @media (max-width: 900px) { .blocs { grid-template-columns: 1fr; } }
+  .sauvegarde { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--blanc); border: 1px solid var(--bord);
+                border-radius: 14px; padding: 12px 16px; margin-top: 4px; }
+  .sauvegarde .s-txt { flex: 1; min-width: 240px; font-size: 15px; }
+  .sauvegarde .s-txt b { display: block; font-size: 16px; }
+  .sauvegarde .s-alerte { color: var(--rouge); font-weight: 700; }
+  /* Page d'accueil */
+  #vueAccueil { max-width: none; padding: 0; }
+  #vueAccueil.active { display: block; }
+  .hero { position: relative; overflow: hidden; color: #fff; text-align: center; padding: 44px 20px 54px;
+          background: radial-gradient(circle at 20% 15%, rgba(255,225,77,.35), transparent 45%),
+                      radial-gradient(circle at 85% 80%, rgba(255,225,77,.25), transparent 40%),
+                      linear-gradient(160deg, #3f6b2a 0%, #2f5420 60%, #24411a 100%); }
+  .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 40px; background: var(--fond);
+                 clip-path: ellipse(60% 100% at 50% 100%); }
+  .hero > *:not(.hero-video) { position: relative; z-index: 2; }
+  .hero::after { z-index: 2; }
+  .hero-video { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+  .hero-video.prete { opacity: 1; }
+  .hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.30), rgba(0,0,0,.45)); }
+  .pomme-hero { width: 120px; height: 120px; filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+  .hero h2 { margin: 8px 0 4px; font-size: 46px; letter-spacing: .01em; font-weight: 800; }
+  .hero .slogan { font-size: 22px; font-style: italic; color: #ffe14d; margin: 0 0 6px; }
+  .hero .sous-hero { opacity: .9; margin: 0 0 26px; font-size: 17px; }
+  .btn-vente { background: #ffe14d; color: #2b4a1d; font-size: 28px; font-weight: 800; padding: 18px 56px; min-height: 76px;
+               border-radius: 20px; box-shadow: 0 8px 22px rgba(0,0,0,.3); transition: transform .1s ease; }
+  .btn-vente:active { transform: scale(.96); }
+  .liens-hero { display: flex; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .liens-hero button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.45); font-weight: 600; }
+  .modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 640px; margin: 0 auto; }
+  .module { min-height: 180px; }
+  .module .m-ic { font-size: 56px; }
+  .module .m-titre { font-size: 28px; }
+  /* Hors de la partie Vente : le bandeau ne montre pas les boutons de la vente */
+  body.hors-vente #selLieu, body.hors-vente nav.menu button:not([data-vue=vueAccueil]) { display: none; }
+  body.accueil nav.menu { display: none; }
+  .module { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px 16px; min-height: 150px;
+            border-radius: 20px; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4);
+            box-shadow: 0 6px 18px rgba(0,0,0,.2); transition: transform .1s ease; }
+  .module:active { transform: scale(.96); }
+  .module .m-ic { font-size: 44px; line-height: 1.1; }
+  .module .m-titre { font-size: 22px; font-weight: 800; }
+  .module .m-desc { font-size: 14px; opacity: .9; }
+  .module.m-vente { background: #ffe14d; color: #2b4a1d; border-color: #ffe14d; }
+  /* Main d'œuvre */
+  .mo-aide { color: var(--gris); margin: -6px 0 16px; font-size: 17px; }
+  .mo-taches { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .mo-carte { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px;
+              background: var(--blanc); border: 1px solid var(--bord); border-radius: 18px; color: var(--texte);
+              box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 3px 8px rgba(0,0,0,.06); position: relative; overflow: hidden; }
+  .mo-carte::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--vert); }
+  .mo-carte:active { transform: scale(.97); }
+  .mo-carte .ic { font-size: 50px; line-height: 1; }
+  .mo-carte .nm { font-size: 21px; font-weight: 750; }
+  .mo-carte .st { font-size: 14px; color: var(--gris); }
+  .mo-carte.ajout { border: 2px dashed var(--bord); background: transparent; box-shadow: none; }
+  .mo-carte.ajout::before { display: none; }
+  .mo-carte.ajout .nm { color: var(--vert); }
+  .mo-barre h2 { font-size: 24px; }
+  .mo-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .mo-grille { grid-template-columns: 1fr; } }
+  .mo-bloc { background: var(--blanc); border: 1px solid var(--bord); border-radius: 16px; padding: 16px; }
+  .mo-bloc h3 { margin: 0 0 12px; font-size: 18px; }
+  .mo-gris { color: var(--gris); font-weight: 400; font-size: 14px; }
+  .mo-jour { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .mo-jour button { font-size: 20px; padding: 8px 16px; }
+  .mo-jour-c { flex: 1; text-align: center; }
+  .mo-jour-c b { display: block; font-size: 19px; }
+  .mo-jour-c b::first-letter { text-transform: uppercase; }
+  .mo-jour-c input { margin-top: 4px; font: inherit; font-size: 15px; padding: 4px 8px; border: 1px solid var(--bord); border-radius: 8px; }
+  .mo-ligne { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+  .mo-ligne .nm { flex: 1; font-size: 19px; font-weight: 600; }
+  .mo-ligne .pas { min-width: 52px; font-size: 24px; font-weight: 700; padding: 6px; }
+  .mo-ligne input { width: 86px; min-height: 50px; text-align: center; font-size: 22px; font-weight: 700; padding: 6px;
+                    border: 1px solid var(--bord); border-radius: 10px; font-family: inherit; }
+  .mo-ligne .uh { color: var(--gris); width: 14px; }
+  .mo-ligne .retire { min-width: 44px; padding: 6px; background: transparent; color: var(--gris); font-size: 18px; }
+  .mo-ligne .retire.arme { color: #fff; background: var(--rouge); font-size: 14px; }
+  .mo-total-jour { display: flex; justify-content: space-between; font-size: 19px; padding: 12px 0 4px; }
+  .mo-total-jour b { color: var(--vert); font-size: 24px; }
+  .mo-ajout { display: flex; gap: 8px; margin-top: 12px; }
+  .mo-ajout input { flex: 1; }
+  #moRecap table { width: 100%; border-collapse: collapse; font-size: 17px; margin-bottom: 14px; }
+  #moRecap th, #moRecap td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--bord); }
+  #moRecap th { font-size: 13px; text-transform: uppercase; color: var(--gris); letter-spacing: .04em; }
+  #moRecap td.n, #moRecap th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #moRecap tr.tot td { font-weight: 800; border-bottom: none; }
+  #moRecap tr.lien { cursor: pointer; }
+  #moRecap tr.lien:hover td { background: var(--vert-clair); }
+  #moRecap tr.sel td { background: var(--vert-clair); font-weight: 700; }
+  .mo-standard { width: 100%; margin-bottom: 6px; background: var(--vert-clair); color: var(--vert); font-weight: 700; font-size: 18px;
+                 border: 2px solid var(--vert); }
+  .mo-standard:active { transform: scale(.98); }
+  .mo-onglets { display: flex; gap: 6px; margin-bottom: 10px; }
+  .mo-onglets button { flex: 1; min-height: 42px; padding: 8px; background: var(--blanc); border: 1px solid var(--bord); font-weight: 600; color: var(--texte); }
+  .mo-onglets button.actif { background: var(--vert); color: #fff; border-color: var(--vert); }
+  .mo-periode { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .mo-periode b { flex: 1; text-align: center; font-size: 16px; }
+  .mo-periode button { min-height: 40px; padding: 6px 14px; }
+  .mo-periode[hidden] { display: none; }
+  #moRecap .defile { overflow-x: auto; }
+  #moRecap table.sem { font-size: 15px; table-layout: fixed; min-width: 420px; }
+  #moRecap table.sem th:first-child { width: 26%; }
+  #moRecap table.sem th:last-child { width: 13%; }
+  #moRecap table.sem td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #moRecap table.sem th, #moRecap table.sem td { padding: 7px 3px; }
+  #moRecap td.vide0 { color: var(--bord); }
+  .mo-icones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mo-icones button { font-size: 28px; padding: 6px 10px; background: var(--blanc); border: 2px solid var(--bord); }
+  .mo-icones button.choisi { border-color: var(--vert); background: var(--vert-clair); }
+  .mo-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .bientot { text-align: center; padding: 60px 20px; }
+  .bientot .b-ic { font-size: 72px; }
+  .bientot p { color: var(--gris); font-size: 18px; }
+  @media (max-width: 560px) { .modules { grid-template-columns: 1fr; } }
+  .accueil-corps { max-width: 1100px; margin: 0 auto; padding: 18px 18px 40px; }
+  .jour { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 6px 0 18px; }
+  .jour .tuile { cursor: default; }
+  .jour .tuile.cliquable { cursor: pointer; }
+  .acc-blocs { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+  .acc-bloc { background: var(--blanc); border: 1px solid var(--bord); border-radius: 16px; padding: 16px 18px; }
+  .acc-bloc h3 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .produits-acc { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .produit-acc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--fond); }
+  .produit-acc .ic { font-size: 28px; }
+  .produit-acc b { display: block; font-size: 15.5px; }
+  .produit-acc small { color: var(--gris); font-size: 13px; }
+  .infos-acc p { margin: 0 0 10px; font-size: 16px; line-height: 1.45; }
+  .infos-acc .lib { display: block; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
+  .pied-acc { text-align: center; color: var(--gris); font-size: 14px; margin-top: 22px; }
+  .acc-blocs.acc-logo { grid-template-columns: 1fr 260px; max-width: 860px; margin: 0 auto; align-items: center; }
+  .logo-etiq { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .logo-etiq img { width: 100%; max-width: 240px; height: auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.18)); }
+  .logo-etiq a { font-weight: 700; font-size: 17px; color: var(--vert, #2f6b2a); text-decoration: none; padding: 8px 16px; border: 2px solid currentColor; border-radius: 999px; }
+  .logo-etiq a:hover { background: rgba(0,0,0,.05); }
+  @media (max-width: 900px) { .acc-blocs.acc-logo { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .acc-blocs { grid-template-columns: 1fr; } .hero h2 { font-size: 34px; } }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: var(--vert);
+           color: #fff; padding: 14px 22px; border-radius: 12px; font-weight: 700; font-size: 18px; z-index: 30;
+           box-shadow: 0 6px 20px rgba(0,0,0,.25); transition: transform .25s ease; }
+  .toast.ouvert { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast { opacity: 0; }
+  @media (max-width: 900px) {
+    #vueCaisse.active { grid-template-columns: 1fr; height: auto; }
+    .zone-articles { overflow: visible; order: 2; }
+    .zone-articles .carte { width: 140px; }
+    .panneau { order: 1; }
+    .lignes { max-height: 240px; }
+  }
+
+  /* Synchronisation */
+  [hidden] { display: none !important; }
+  .pill-sync { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.4);
+               min-height: 46px; padding: 6px 12px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .pill-sync.attente { background: #e67e22; border-color: #e67e22; }
+  .pill-sync.off { opacity: .8; }
+  .pill-sync.erreur { background: #b3261e; border-color: #b3261e; }
+  input[type=email], input[type=password] {
+    font: inherit; width: 100%; padding: 12px; border: 1px solid var(--bord); border-radius: 10px; min-height: 50px;
+    background: var(--blanc); color: var(--texte); }
+  .bloc-synchro { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; }
+  .bloc-synchro h3 { margin: 0 0 10px; font-size: 18px; }
+  .sync-etat { padding: 10px 12px; border-radius: 10px; background: var(--vert-clair); line-height: 1.45; }
+  .sync-etat.alerte { background: var(--fond-alerte); color: var(--rouge); }
+  .sync-form { max-width: 520px; }
+  .sync-form .erreur { color: var(--rouge); font-weight: 700; margin-top: 10px; min-height: 1em; }
+  .sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .sync-aide { color: var(--gris); font-size: 14px; margin: 10px 0 0; }
+
+  .maj-ligne { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; color: var(--gris); font-size: 15px; }
+  .maj-ligne .espace { flex: 1; }
+  #vueBilan.active { display: block; }
+  header .sous-titre { font-size: 15px; font-weight: 600; opacity: .9; margin-left: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Les Vergers Foucault <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo" aria-hidden="true">
+  <defs>
+    <radialGradient id="vfChair" cx="42%" cy="48%" r="62%">
+      <stop offset="0" stop-color="#ffe14d"/>
+      <stop offset="0.45" stop-color="#f7b500"/>
+      <stop offset="0.8" stop-color="#e2431f"/>
+      <stop offset="1" stop-color="#b3161b"/>
+    </radialGradient>
+    <linearGradient id="vfFeuille" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6fbf3b"/>
+      <stop offset="1" stop-color="#2f6b1f"/>
+    </linearGradient>
+  </defs>
+  <path d="M100 58 C80 42 30 40 22 92 C14 142 52 190 80 188 C91 187 95 181 100 181 C105 181 109 187 120 188 C148 190 186 142 178 92 C170 40 120 42 100 58 Z"
+        fill="url(#vfChair)" stroke="#8c1014" stroke-width="4"/>
+  <path d="M98 60 C97 44 99 30 106 16" fill="none" stroke="#5b3a1e" stroke-width="8" stroke-linecap="round"/>
+  <path d="M108 32 C122 6 160 6 172 14 C160 40 128 46 108 32 Z" fill="url(#vfFeuille)" stroke="#24521a" stroke-width="3"/>
+  <path d="M112 30 C130 22 150 16 166 15" fill="none" stroke="#bfe39a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  <ellipse cx="58" cy="84" rx="14" ry="24" fill="#fff" opacity=".35" transform="rotate(-25 58 84)"/>
+</svg> <span class="sous-titre">· Bilan des ventes</span></h1>
+  </div>
+  <div class="entete-droite">
+    <button class="pill-sync off" id="pillSync">☁️</button>
+    <button class="btn-theme" id="btnTheme">🌙</button>
+  </div>
+</header>
+
+<main id="vueBilan" class="vue active">
+  <div class="maj-ligne" id="majLigne"><span id="majTexte"></span><span class="espace"></span><button class="btn-secondaire" id="btnActualiser">🔄 Actualiser</button></div>
+  <div id="zoneSynchroHaut"></div>
+  <div class="filtres">
+    <div class="seg" id="segPeriode">
+      <button data-p="jour" class="actif">Aujourd'hui</button>
+      <button data-p="date">Un jour…</button>
+      <button data-p="mois">Ce mois</button>
+      <button data-p="annee">Cette année</button>
+      <button data-p="tout">Tout</button>
+    </div>
+    <input type="date" id="bilanDate" hidden>
+    <select id="bilanLieu" aria-label="Lieu">
+      <option value="">Tous les lieux</option>
+      <option value="Marché">📍 Marché seulement</option>
+      <option value="Magasin">🏡 Magasin seulement</option>
+      <option value="Vente à cueillir">🌳 Vente à cueillir seulement</option>
+    </select>
+    <span class="espace"></span>
+    <button class="btn-secondaire" id="btnExport">⬇ Exporter (tableur)</button>
+  </div>
+  <div class="periode-lib" id="periodeLib"></div>
+  <div id="bilanContenu"></div>
+  <div id="zoneSynchroBas" style="margin-top:22px">
+  <div class="bloc-synchro" id="blocSynchro">
+    <h3>☁️ Compte en ligne</h3>
+    <div class="sync-etat" id="syncEtat"></div>
+    <div class="sync-form" id="syncForm">
+      <label for="syncApiKey">Clé du projet Firebase (apiKey)</label>
+      <input type="text" id="syncApiKey" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      <label for="syncProjet">Identifiant du projet (projectId)</label>
+      <input type="text" id="syncProjet" autocomplete="off" spellcheck="false" placeholder="vergers-foucault">
+      <label for="syncEmail">E-mail du compte</label>
+      <input type="email" id="syncEmail" autocomplete="username">
+      <label for="syncMdp">Mot de passe</label>
+      <input type="password" id="syncMdp" autocomplete="current-password">
+      <div class="sync-actions"><button class="btn-principal" id="syncConnecter">☁️ Se connecter</button></div>
+      <div class="erreur" id="syncErreur"></div>
+      <p class="sync-aide">Ces informations se trouvent dans la console Firebase (Paramètres du projet). Le mot de passe n'est pas gardé sur l'appareil.</p>
+    </div>
+    <div class="sync-actions" id="syncActions">
+      <button class="btn-secondaire" id="syncEnvoyer">🔄 Envoyer maintenant</button>
+      <button class="btn-danger" id="syncDeconnecter">Se déconnecter</button>
+    </div>
+  </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+<script>
+window.VF_SYNC_PREFIXE = "vfsb_";   // réglages de connexion propres à l'appli Bilan
+const CATEGORIES = ["Pommes", "Poires", "Jus de pomme", "Pommes de terre", "Miel", "Vins rosés", "Vins blancs", "Autres"];
+const ICONES = { "Pommes": "🍎", "Poires": "🍐", "Jus de pomme": "🧃", "Pommes de terre": "🥔",
+  "Vins rosés": "🍷", "Vins blancs": "🥂", "Miel": "🍯", "Autres": "🧺" };
+
+const LIEUX = { "Marché": "📍", "Magasin": "🏡", "Vente à cueillir": "🌳" };
+const lieuTexte = l => `${LIEUX[l] || "📍"} ${l}`;
+const euro = n => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const $ = id => document.getElementById(id);
+const arrondi = n => Math.round(n * 100) / 100;
+function estVin(l) { return /^vin/i.test(l.categorie || ""); }
+const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (e) { return defaut; } };
+const ecrire = (cle, v) => localStorage.setItem(cle, JSON.stringify(v));
+const aujourdhui = () => new Date().toLocaleDateString("fr-CA");  // AAAA-MM-JJ
+// Copie locale des ventes reçues du compte en ligne (pour consulter le bilan même sans internet).
+const CLE_VENTES = "vfb_ventes_v1";
+const CLE_MAJ = "vfb_derniere_maj";
+
+function majBoutonTheme() {
+  const sombre = document.documentElement.classList.contains("sombre");
+  $("btnTheme").textContent = sombre ? "☀️" : "🌙";
+  $("btnTheme").title = sombre ? "Passer en mode clair" : "Passer en mode sombre";
+  document.querySelector('meta[name=theme-color]').content = sombre ? "#2b4a1d" : "#3f6b2a";
+}
+$("btnTheme").onclick = () => {
+  const sombre = document.documentElement.classList.toggle("sombre");
+  localStorage.setItem("vf_theme", sombre ? "sombre" : "clair");
+  majBoutonTheme();
+};
+majBoutonTheme();
+
+
+let minuteurToast;
+function toast(txt) {
+  const t = $("toast"); t.textContent = txt; t.classList.add("ouvert");
+  clearTimeout(minuteurToast); minuteurToast = setTimeout(() => t.classList.remove("ouvert"), 2200);
+}
+
+
+// ===================== Étape 4 : bilan des ventes =====================
+let filtre = { p: "jour", date: aujourdhui(), lieu: "" };
+const partieDe = l => estVin(l) ? "vins" : "horsVins";
+const moisLong = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+const jourLong = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const jourCourt = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function ventesFiltrees(avecAnnulees) {
+  const auj = aujourdhui();
+  return lire(CLE_VENTES, []).filter(v => {
+    if (!avecAnnulees && v.annulee) return false;
+    if (filtre.lieu && v.lieu !== filtre.lieu) return false;
+    if (filtre.p === "jour") return v.date === auj;
+    if (filtre.p === "date") return v.date === filtre.date;
+    if (filtre.p === "mois") return v.date.slice(0, 7) === auj.slice(0, 7);
+    if (filtre.p === "annee") return v.date.slice(0, 4) === auj.slice(0, 4);
+    return true;
+  });
+}
+function libellePeriode() {
+  const auj = aujourdhui();
+  const l = { jour: `Aujourd'hui, ${jourLong(auj)}`, date: jourLong(filtre.date), mois: `Mois de ${moisLong(auj)}`,
+              annee: `Année ${auj.slice(0, 4)}`, tout: "Toutes les ventes enregistrées" }[filtre.p];
+  return l + (filtre.lieu ? ` · ${filtre.lieu} seulement` : " · tous les lieux");
+}
+
+function afficherBilan() {
+  document.querySelectorAll("#segPeriode button").forEach(b => b.classList.toggle("actif", b.dataset.p === filtre.p));
+  $("bilanDate").hidden = filtre.p !== "date";
+  $("bilanDate").value = filtre.date;
+  $("bilanLieu").value = filtre.lieu;
+  $("periodeLib").textContent = libellePeriode();
+  const V = ventesFiltrees(false), Vtous = ventesFiltrees(true);
+  const z = $("bilanContenu");
+  if (!Vtous.length) { z.innerHTML = '<div class="vide-bilan">Aucune vente réglée sur cette période.</div>'; return; }
+
+  // --- chiffres clés ---
+  const total = arrondi(V.reduce((s, v) => s + v.total, 0));
+  const hv = arrondi(V.reduce((s, v) => s + (v.totalHorsVins || 0), 0));
+  const vi = arrondi(V.reduce((s, v) => s + (v.totalVins || 0), 0));
+  const clientsDe = ls => new Set(ls.map(v => v.ticketId || v.id)).size;
+  const nbClients = clientsDe(V);
+  const panier = nbClients ? arrondi(total / nbClients) : 0;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + " %" : "—";
+  let html = `<div class="tuiles">
+    <div class="tuile principale"><div class="t-lib">Chiffre d'affaires</div><div class="t-val">${euro(total)}</div><div class="t-sous">${V.length} encaissement${V.length > 1 ? "s" : ""}</div></div>
+    <div class="tuile"><div class="t-lib">🍎 Hors vins</div><div class="t-val">${euro(hv)}</div><div class="t-sous">${pct(hv, total)} du total</div></div>
+    <div class="tuile"><div class="t-lib">🍷 Vins</div><div class="t-val">${euro(vi)}</div><div class="t-sous">${pct(vi, total)} du total</div></div>
+    <div class="tuile"><div class="t-lib">Clients</div><div class="t-val">${nbClients}</div><div class="t-sous">tickets réglés</div></div>
+    <div class="tuile"><div class="t-lib">Panier moyen</div><div class="t-val">${euro(panier)}</div><div class="t-sous">par client</div></div>
+  </div><div class="blocs">`;
+
+  // --- marché / magasin ---
+  if (!filtre.lieu) {
+    const ligneLieu = L => { const w = V.filter(v => v.lieu === L), t = arrondi(w.reduce((s, v) => s + v.total, 0));
+      return `<tr><td>${lieuTexte(L)}</td><td class="n">${clientsDe(w)}</td>
+        <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalHorsVins || 0), 0)))}</td>
+        <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalVins || 0), 0)))}</td><td class="n"><b>${euro(t)}</b></td><td class="n">${pct(t, total)}</td></tr>`; };
+    html += `<div class="bloc"><h3>Par lieu de vente</h3><table class="tab">
+      <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Hors vins</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Part</th></tr>
+      ${Object.keys(LIEUX).map(ligneLieu).join("")}</table></div>`;
+  }
+
+  // --- encaissements (espèces / chèques) ---
+  const pay = { "Espèces": { horsVins: 0, vins: 0, n: 0 }, "Chèque": { horsVins: 0, vins: 0, n: 0 } };
+  for (const v of V) for (const p of v.paiements || []) {
+    const m = pay[p.mode] || (pay[p.mode] = { horsVins: 0, vins: 0, n: 0 });
+    m[p.partie] = arrondi(m[p.partie] + p.montant); m.n++;
+  }
+  html += `<div class="bloc"><h3>Encaissements</h3><table class="tab">
+    <tr><th>Mode</th><th class="n">Nombre</th><th class="n">Hors vins</th><th class="n">Vins</th><th class="n">Total</th></tr>
+    ${Object.entries(pay).map(([m, x]) => `<tr><td>${m === "Espèces" ? "💶" : m === "Chèque" ? "🖊" : ""} ${m}</td><td class="n">${x.n}</td>
+      <td class="n">${euro(x.horsVins)}</td><td class="n">${euro(x.vins)}</td><td class="n"><b>${euro(arrondi(x.horsVins + x.vins))}</b></td></tr>`).join("")}
+    <tr class="tot"><td>Total</td><td class="n">${Object.values(pay).reduce((s, x) => s + x.n, 0)}</td><td class="n">${euro(hv)}</td><td class="n">${euro(vi)}</td><td class="n">${euro(total)}</td></tr>
+    </table><p class="note" style="margin:8px 0 0">Les espèces correspondent à ce qui doit se trouver dans la caisse en plus du fond de caisse.</p></div>`;
+
+  // --- par article ---
+  const art = new Map();
+  for (const v of V) for (const l of v.lignes) {
+    const k = l.nom + "|" + l.mode;
+    const a = art.get(k) || { nom: l.nom, categorie: l.categorie, mode: l.mode, q: 0, ca: 0 };
+    a.q += l.quantite; a.ca = arrondi(a.ca + l.total); art.set(k, a);
+  }
+  const arts = [...art.values()].sort((a, b) => b.ca - a.ca);
+  const maxCa = Math.max(...arts.map(a => a.ca), 0.01);
+  html += `<div class="bloc large"><h3>Ventes par article</h3><table class="tab">
+    <tr><th>Article</th><th class="n">Quantité</th><th class="n">Chiffre d'affaires</th><th class="n">Part</th><th class="barre-cell"></th></tr>
+    ${arts.map(a => `<tr title="${esc(a.nom)} : ${euro(a.ca)} (${pct(a.ca, total)})"><td>${ICONES[a.categorie] || "🧺"} ${esc(a.nom)}</td>
+      <td class="n">${a.mode === "kg" ? a.q.toLocaleString("fr-FR", { maximumFractionDigits: 3 }) + " kg" : a.q + (a.q > 1 ? " unités" : " unité")}</td>
+      <td class="n"><b>${euro(a.ca)}</b></td><td class="n">${pct(a.ca, total)}</td>
+      <td class="barre-cell"><div class="barre-h" style="width:${(a.ca / maxCa * 100).toFixed(1)}%"></div></td></tr>`).join("")}
+    </table></div>`;
+
+  // --- évolution par jour (si plusieurs jours) ---
+  const parJour = new Map();
+  for (const v of V) parJour.set(v.date, arrondi((parJour.get(v.date) || 0) + v.total));
+  const jours = [...parJour.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (jours.length > 1) {
+    const maxJ = Math.max(...jours.map(j => j[1]));
+    html += `<div class="bloc large"><h3>Chiffre d'affaires par jour de vente</h3>
+      <div class="colonnes">${jours.map(([d, t]) => `<div class="colonne" title="${jourLong(d)} : ${euro(t)}">
+        <span class="c-val">${Math.round(t)} €</span><div class="c-barre" style="height:${(t / maxJ * 85).toFixed(1)}%"></div></div>`).join("")}</div>
+      <div class="etiquettes">${jours.map(([d]) => `<span>${jourCourt(d)}</span>`).join("")}</div></div>`;
+  }
+
+  // --- liste des encaissements ---
+  const listeComplete = [...Vtous].sort((a, b) => b.regleLe.localeCompare(a.regleLe));
+  const liste = filtre.toutVoir ? listeComplete : listeComplete.slice(0, 25);
+  html += `<div class="bloc large"><h3>Encaissements de la période (${listeComplete.length})</h3><table class="tab" id="tabVentes">
+    <tr><th>Quand</th><th>Lieu</th><th>Client</th><th>Partie</th><th>Articles</th><th class="n">Montant</th><th>Paiement</th><th></th></tr>
+    ${liste.map(v => {
+      const parts = (v.paiements || []).map(p => p.mode + (p.detailRecu ? ` (reçu ${euro(p.recu)} : ${p.detailRecu})` : "")).join(" + ");
+      const partie = v.partie ? (v.partie === "vins" ? "🍷 Vins" : "🍎 Hors vins") : "🍎+🍷";
+      const quand = new Date(v.regleLe).toLocaleString("fr-FR", filtre.p === "jour" || filtre.p === "date"
+        ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      return `<tr class="${v.annulee ? "annulee" : ""}"><td>${quand}</td><td><span class="badge-lieu">${esc(v.lieu)}</span></td>
+        <td>${v.anniv ? "🎂 " + esc(v.anniv) : "—"}</td><td>${partie}</td>
+        <td class="art">${v.lignes.map(l => esc(l.nom) + " ×" + (l.mode === "kg" ? l.quantite.toLocaleString("fr-FR") + " kg" : l.quantite)).join(", ")}</td>
+        <td class="n"><b>${euro(v.total)}</b></td><td>${esc(parts)}</td>
+        <td class="n"><button class="${v.annulee ? "btn-secondaire" : "btn-danger"} mini" data-id="${esc(v.id)}">${v.annulee ? "Rétablir" : "Annuler"}</button></td></tr>`;
+    }).join("")}</table>
+    ${listeComplete.length > liste.length ? `<p style="text-align:center;margin:12px 0 0"><button class="btn-secondaire" id="btnToutVoir">Afficher les ${listeComplete.length - liste.length} encaissements plus anciens</button></p>` : ""}
+    </div></div>`;
+  z.innerHTML = html;
+  if ($("btnToutVoir")) $("btnToutVoir").onclick = () => { filtre.toutVoir = true; afficherBilan(); };
+
+  // Annuler / rétablir un encaissement (deux touchers pour confirmer)
+  z.querySelectorAll("#tabVentes button[data-id]").forEach(b => {
+    let ok = false;
+    b.onclick = () => {
+      const ventes = lire(CLE_VENTES, []), v = ventes.find(x => x.id === b.dataset.id);
+      if (!v) return;
+      if (!v.annulee && !ok) { ok = true; b.textContent = "Confirmer ?"; setTimeout(() => { ok = false; b.textContent = "Annuler"; }, 3000); return; }
+      v.annulee = !v.annulee; v.annuleLe = v.annulee ? new Date().toISOString() : null;
+      ecrire(CLE_VENTES, ventes); Synchro.ajouter(v.id); afficherBilan();
+      toast(v.annulee ? "Encaissement annulé : il ne compte plus dans le bilan" : "Encaissement rétabli");
+    };
+  });
+}
+document.querySelectorAll("#segPeriode button").forEach(b => b.onclick = () => { filtre.p = b.dataset.p; filtre.toutVoir = false; afficherBilan(); });
+$("bilanDate").onchange = e => { filtre.date = e.target.value || aujourdhui(); afficherBilan(); };
+$("bilanLieu").onchange = e => { filtre.lieu = e.target.value; afficherBilan(); };
+
+// Export pour tableur (Excel, LibreOffice) : une ligne par article vendu.
+$("btnExport").onclick = () => {
+  const V = ventesFiltrees(false);
+  if (!V.length) { toast("Aucune vente à exporter sur cette période"); return; }
+  const n = x => String(x).replace(".", ",");
+  const lignes = [["Date", "Heure", "Lieu", "Client (anniversaire)", "Partie", "Catégorie", "Article", "Quantité", "Unité",
+                   "Prix unitaire (€)", "Total (€)", "Mode de paiement"]];
+  for (const v of V) {
+    const d = new Date(v.regleLe);
+    for (const l of v.lignes) {
+      const pay = (v.paiements || []).find(p => p.partie === partieDe(l));
+      lignes.push([v.date.split("-").reverse().join("/"), d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+        v.lieu, v.anniv || "", estVin(l) ? "Vins" : "Hors vins", l.categorie, l.nom, n(l.quantite), l.mode === "kg" ? "kg" : "unité",
+        n(l.prix.toFixed(2)), n(l.total.toFixed(2)), pay ? pay.mode : ""]);
+    }
+  }
+  const csv = "﻿" + lignes.map(r => r.map(c => /[;"\n]/.test(c) ? `"${String(c).replace(/"/g, '""')}"` : c).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const suffixe = { jour: aujourdhui(), date: filtre.date, mois: aujourdhui().slice(0, 7), annee: aujourdhui().slice(0, 4), tout: "tout" }[filtre.p];
+  a.download = `ventes-vergers-foucault-${suffixe}${filtre.lieu ? "-" + filtre.lieu.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") : ""}.csv`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("⬇ Fichier exporté");
+};
+
+
+// ===================== Synchronisation en ligne (Firebase, compte de la ferme) =====================
+// Chaque vente validée est envoyée dans la base en ligne (Firestore). Sans réseau, elle attend
+// sur l'appareil et part dès que la connexion revient. Les réglages de connexion (clés « vfs_ »)
+// ne font pas partie de la sauvegarde.
+const Synchro = (() => {
+  const PFX = window.VF_SYNC_PREFIXE || "vfs_", CLE_CONF = PFX + "conf_v1", CLE_FILE = PFX + "file_v1";
+  const B = window.VF_SYNC_BASE;   // uniquement pour les essais
+  const U = {
+    auth: k => (B ? B + "/auth" : "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword") + "?key=" + encodeURIComponent(k),
+    jeton: k => (B ? B + "/token" : "https://securetoken.googleapis.com/v1/token") + "?key=" + encodeURIComponent(k),
+    docs: p => (B ? B + "/fs" : "https://firestore.googleapis.com/v1") + `/projects/${encodeURIComponent(p)}/databases/(default)/documents/ventes`,
+  };
+  let cleStock = "vf_ventes_v1", jeton = null, expire = 0, enCours = null, ecouteurs = [], etat = { erreur: "" };
+  const conf = () => { try { return JSON.parse(localStorage.getItem(CLE_CONF)) || null; } catch (e) { return null; } };
+  const file = () => { try { return JSON.parse(localStorage.getItem(CLE_FILE)) || []; } catch (e) { return []; } };
+  const poserFile = f => localStorage.setItem(CLE_FILE, JSON.stringify([...new Set(f)]));
+  const prevenir = () => ecouteurs.forEach(f => { try { f(statut()); } catch (e) {} });
+  function statut() {
+    const c = conf();
+    return { configure: !!(c && c.refreshToken), email: c && c.email, enAttente: file().length,
+             enLigne: navigator.onLine, envoi: !!enCours, erreur: etat.erreur, dernier: c && c.dernierEnvoi };
+  }
+  async function appel(url, opt) {
+    const r = await fetch(url, opt);
+    let corps = null; try { corps = await r.json(); } catch (e) {}
+    if (!r.ok) { const err = new Error((corps && corps.error && (corps.error.message || corps.error.status)) || ("HTTP " + r.status)); err.status = r.status; err.corps = corps; throw err; }
+    return corps;
+  }
+  async function connecter({ apiKey, projectId, email, motDePasse }) {
+    apiKey = apiKey.trim(); projectId = projectId.trim(); email = email.trim();
+    const r = await appel(U.auth(apiKey), { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: motDePasse, returnSecureToken: true }) });
+    jeton = r.idToken; expire = Date.now() + (Number(r.expiresIn) || 3600) * 1000 - 120000;
+    localStorage.setItem(CLE_CONF, JSON.stringify({ apiKey, projectId, email, refreshToken: r.refreshToken }));
+    // vérifie l'accès à la base (règles de sécurité)
+    try { await appel(U.docs(projectId) + "?pageSize=1", { headers: { Authorization: "Bearer " + jeton } }); }
+    catch (e) { localStorage.removeItem(CLE_CONF); jeton = null; throw e; }
+    etat.erreur = ""; prevenir();
+  }
+  function deconnecter() { localStorage.removeItem(CLE_CONF); jeton = null; expire = 0; prevenir(); }
+  async function obtenirJeton() {
+    const c = conf(); if (!c || !c.refreshToken) throw new Error("non connecté");
+    if (jeton && Date.now() < expire) return jeton;
+    const r = await appel(U.jeton(c.apiKey), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(c.refreshToken) });
+    jeton = r.id_token; expire = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 120000;
+    if (r.refresh_token && r.refresh_token !== c.refreshToken) { c.refreshToken = r.refresh_token; localStorage.setItem(CLE_CONF, JSON.stringify(c)); }
+    return jeton;
+  }
+  const versDoc = v => ({ fields: { json: { stringValue: JSON.stringify(v) }, date: { stringValue: v.date || "" },
+    lieu: { stringValue: v.lieu || "" }, annulee: { booleanValue: !!v.annulee }, maj: { timestampValue: new Date().toISOString() } } });
+  function depuisDoc(d) {
+    try { const v = JSON.parse(d.fields.json.stringValue);
+      if (d.fields.annulee) v.annulee = !!d.fields.annulee.booleanValue; return v; } catch (e) { return null; }
+  }
+  // creer = true : n'écrase jamais une vente déjà en ligne (l'appli Bilan a pu l'annuler entre-temps).
+  async function ecrire(v, creer) {
+    const c = conf(), t = await obtenirJeton();
+    const url = creer ? U.docs(c.projectId) + "?documentId=" + encodeURIComponent(v.id) : U.docs(c.projectId) + "/" + encodeURIComponent(v.id);
+    try { await appel(url, { method: creer ? "POST" : "PATCH", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(versDoc(v)) }); }
+    catch (e) { if (creer && (e.status === 409 || /ALREADY_EXISTS/.test(e.message))) return; throw e; }
+  }
+  function ajouter(ids) { poserFile([...file(), ...[].concat(ids)]); prevenir(); return envoyer(); }
+  function envoyer() {
+    if (enCours) return enCours;
+    const c = conf(); if (!c || !c.refreshToken || !navigator.onLine || !file().length) { prevenir(); return Promise.resolve(); }
+    enCours = (async () => {
+      prevenir();
+      try {
+        while (file().length) {
+          const id = file()[0];
+          const v = (JSON.parse(localStorage.getItem(cleStock) || "[]")).find(x => x.id === id);
+          if (v) await ecrire(v, Synchro.mode === "creation");
+          poserFile(file().filter(x => x !== id));
+          const cc = conf(); if (cc) { cc.dernierEnvoi = new Date().toISOString(); localStorage.setItem(CLE_CONF, JSON.stringify(cc)); }
+          prevenir();
+        }
+        etat.erreur = "";
+      } catch (e) {
+        etat.erreur = e.status === 400 && /TOKEN|INVALID_REFRESH/.test(e.message) ? "Connexion expirée : reconnecte-toi dans Réglages"
+          : e.status === 403 ? "Accès refusé par la base (règles de sécurité)" : (navigator.onLine ? "Envoi impossible pour l'instant, nouvel essai bientôt" : "");
+      } finally { enCours = null; prevenir(); }
+    })();
+    return enCours;
+  }
+  async function toutLire() {
+    const c = conf(), t = await obtenirJeton(); let page = "", res = [];
+    do {
+      const r = await appel(U.docs(c.projectId) + "?pageSize=300" + (page ? "&pageToken=" + encodeURIComponent(page) : ""), { headers: { Authorization: "Bearer " + t } });
+      (r.documents || []).forEach(d => { const v = depuisDoc(d); if (v) res.push(v); });
+      page = r.nextPageToken || "";
+    } while (page);
+    return res;
+  }
+  function demarrer(cle) {
+    cleStock = cle || cleStock;
+    window.addEventListener("online", () => { prevenir(); envoyer(); });
+    window.addEventListener("offline", prevenir);
+    setInterval(envoyer, 60000);
+    setTimeout(envoyer, 1500);
+  }
+  return { mode: "creation", cleFile: CLE_FILE, statut, connecter, deconnecter, ajouter, envoyer, toutLire, demarrer, conf,
+           surChangement: f => ecouteurs.push(f) };
+})();
+
+
+// ----- Écran de connexion et voyant de synchronisation -----
+const escS = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function majSynchroUI() {
+  const s = Synchro.statut();
+  const p = $("pillSync");
+  if (p) {
+    p.className = "pill-sync " + (!s.configure ? "off" : s.erreur ? "erreur" : s.enAttente ? "attente" : "ok");
+    p.textContent = !s.configure ? "☁️ Non relié" : s.enAttente ? `☁️ ${s.enAttente} en attente` : s.erreur ? "☁️ ⚠" : "☁️ ✓";
+    p.title = !s.configure ? "Synchronisation non configurée" : s.enAttente ? "Envois en attente (partiront dès qu'internet est disponible)" : "Tout est synchronisé";
+  }
+  if (!$("syncEtat")) return;
+  $("syncForm").hidden = s.configure; $("syncActions").hidden = !s.configure;
+  let txt;
+  if (!s.configure) txt = "Pas encore relié au compte en ligne. Remplis les champs ci-dessous : c'est à faire une seule fois sur cet appareil.";
+  else {
+    txt = `Relié au compte <b>${escS(s.email)}</b>. `;
+    txt += s.enAttente ? `<b>${s.enAttente} envoi${s.enAttente > 1 ? "s" : ""} en attente</b>` + (s.enLigne ? (s.envoi ? " (envoi en cours…)" : "") : " : pas de réseau, ils partiront tout seuls au retour d'internet.") : "Tout est envoyé ✓";
+    if (s.dernier) txt += `<br><small>Dernier envoi : ${new Date(s.dernier).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</small>`;
+    if (s.erreur) txt += `<br><b>⚠ ${escS(s.erreur)}</b>`;
+  }
+  $("syncEtat").innerHTML = txt;
+  $("syncEtat").classList.toggle("alerte", !!s.erreur);
+}
+function messageErreurSynchro(e) {
+  const m = (e && e.message) || "";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Pas de connexion internet.";
+  if (/INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(m)) return "E-mail ou mot de passe incorrect.";
+  if (/API key not valid|API_KEY_INVALID/i.test(m)) return "La clé du projet (apiKey) est incorrecte.";
+  if (/TOO_MANY_ATTEMPTS/.test(m)) return "Trop d'essais : réessaie dans quelques minutes.";
+  if (/PASSWORD_LOGIN_DISABLED|OPERATION_NOT_ALLOWED/.test(m)) return "La connexion par e-mail n'est pas activée dans Firebase (Authentication).";
+  if (e && e.status === 403) return "Connecté, mais la base refuse l'accès : vérifie les règles de sécurité de Firestore.";
+  if (e && e.status === 404) return "Projet introuvable : vérifie l'identifiant (projectId) et que la base Firestore est bien créée.";
+  return "Connexion impossible : " + m;
+}
+function initSynchroUI(apresConnexion) {
+  const c = Synchro.conf();
+  $("syncConnecter").onclick = async () => {
+    const v = { apiKey: $("syncApiKey").value, projectId: $("syncProjet").value, email: $("syncEmail").value, motDePasse: $("syncMdp").value };
+    if (!v.apiKey.trim() || !v.projectId.trim() || !v.email.trim() || !v.motDePasse) { $("syncErreur").textContent = "Remplis les quatre champs."; return; }
+    const b = $("syncConnecter"); b.disabled = true; b.textContent = "Connexion…"; $("syncErreur").textContent = "";
+    try { await Synchro.connecter(v); $("syncMdp").value = ""; majSynchroUI(); toast("☁️ Relié au compte en ligne ✓"); apresConnexion && apresConnexion(); }
+    catch (e) { $("syncErreur").textContent = messageErreurSynchro(e); }
+    finally { b.disabled = false; b.textContent = "☁️ Se connecter"; }
+  };
+  $("syncMdp").onkeydown = e => { if (e.key === "Enter") $("syncConnecter").click(); };
+  $("syncEnvoyer").onclick = () => { Synchro.envoyer().then(() => { majSynchroUI(); toast(Synchro.statut().enAttente ? "Envoi impossible pour l'instant" : "☁️ Tout est envoyé ✓"); }); };
+  let ok = false;
+  $("syncDeconnecter").onclick = () => {
+    const b = $("syncDeconnecter");
+    if (!ok) { ok = true; b.textContent = "Confirmer la déconnexion ?"; setTimeout(() => { ok = false; b.textContent = "Se déconnecter"; }, 3000); return; }
+    const cc = Synchro.conf(); Synchro.deconnecter();
+    if (cc) { $("syncApiKey").value = cc.apiKey; $("syncProjet").value = cc.projectId; $("syncEmail").value = cc.email; }
+    ok = false; b.textContent = "Se déconnecter"; majSynchroUI();
+  };
+  Synchro.surChangement(majSynchroUI);
+  majSynchroUI();
+}
+
+// ===================== Réception des ventes =====================
+function placerBlocSynchro() {
+  const configure = Synchro.statut().configure;
+  (configure ? $("zoneSynchroBas") : $("zoneSynchroHaut")).append($("blocSynchro"));
+  $("majLigne").hidden = !configure;
+}
+function majLigneMaj() {
+  const d = localStorage.getItem(CLE_MAJ);
+  $("majTexte").textContent = d ? "Données reçues le " + new Date(d).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+    + (navigator.onLine ? "" : " · pas de connexion internet") : "Pas encore de données reçues";
+}
+let actualisationEnCours = false;
+async function actualiser(manuel) {
+  if (!Synchro.statut().configure || actualisationEnCours) return;
+  if (!navigator.onLine) { majLigneMaj(); if (manuel) toast("Pas de connexion internet : affichage des dernières données reçues"); return; }
+  actualisationEnCours = true; $("btnActualiser").disabled = true; $("btnActualiser").textContent = "🔄 …";
+  try {
+    await Synchro.envoyer();   // d'abord les annulations faites ici
+    const enLigne = await Synchro.toutLire();
+    const attente = new Set(lire(Synchro.cleFile, []));
+    const parId = new Map(enLigne.map(v => [v.id, v]));
+    lire(CLE_VENTES, []).filter(v => attente.has(v.id)).forEach(v => parId.set(v.id, v));
+    ecrire(CLE_VENTES, [...parId.values()]);
+    localStorage.setItem(CLE_MAJ, new Date().toISOString());
+    afficherBilan();
+    if (manuel) toast(`🔄 À jour : ${parId.size} encaissement${parId.size > 1 ? "s" : ""}`);
+  } catch (e) { if (manuel) toast(messageErreurSynchro(e)); }
+  finally { actualisationEnCours = false; $("btnActualiser").disabled = false; $("btnActualiser").textContent = "🔄 Actualiser"; majLigneMaj(); }
+}
+$("btnActualiser").onclick = () => actualiser(true);
+$("pillSync").onclick = () => { $("blocSynchro").scrollIntoView({ behavior: "smooth" }); };
+Synchro.mode = "maj";
+Synchro.demarrer(CLE_VENTES);
+initSynchroUI(() => { placerBlocSynchro(); actualiser(true); });
+Synchro.surChangement(placerBlocSynchro);
+placerBlocSynchro(); majLigneMaj(); afficherBilan();
+actualiser(false);
+setInterval(() => { if (!document.hidden) actualiser(false); }, 60000);
+window.addEventListener("online", () => actualiser(false));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) actualiser(false); });
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
