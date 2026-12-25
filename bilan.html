@@ -250,6 +250,8 @@
   .filtres .seg { display: flex; gap: 4px; background: var(--blanc); border: 1px solid var(--bord); border-radius: 12px; padding: 4px; }
   .filtres .seg button { min-height: 40px; padding: 6px 12px; font-size: 15px; background: transparent; color: var(--texte); font-weight: 600; }
   .filtres .seg button.actif { background: var(--vert); color: #fff; }
+  .periode-dates { display: inline-flex; align-items: center; gap: 8px; }
+  .periode-dates label { margin: 0; font-weight: 600; font-size: 15px; }
   .filtres input[type=date], .filtres select { width: auto; min-height: 44px; padding: 6px 10px; font-size: 15px; }
   .filtres .espace { flex: 1; }
   .periode-lib { font-size: 15px; color: var(--gris); margin: -6px 0 12px; }
@@ -503,9 +505,11 @@
       <button data-p="date">Un jour…</button>
       <button data-p="mois">Ce mois</button>
       <button data-p="annee">Cette année</button>
+      <button data-p="periode">📅 Période…</button>
       <button data-p="tout">Tout</button>
     </div>
     <input type="date" id="bilanDate" hidden>
+    <span class="periode-dates" id="periodeDates" hidden><label for="bilanDu">du</label><input type="date" id="bilanDu"><label for="bilanAu">au</label><input type="date" id="bilanAu"></span>
     <select id="bilanLieu" aria-label="Lieu">
       <option value="">Tous les lieux</option>
       <option value="Marché">📍 Marché seulement</option>
@@ -584,7 +588,7 @@ function toast(txt) {
 
 
 // ===================== Étape 4 : bilan des ventes =====================
-let filtre = { p: "jour", date: aujourdhui(), lieu: "" };
+let filtre = { p: "jour", date: aujourdhui(), lieu: "", du: aujourdhui().slice(0, 8) + "01", au: aujourdhui() };
 const partieDe = l => estVin(l) ? "vins" : "horsVins";
 const moisLong = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const jourLong = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -598,6 +602,7 @@ function ventesFiltrees(avecAnnulees) {
     if (filtre.lieu && v.lieu !== filtre.lieu) return false;
     if (filtre.p === "jour") return v.date === auj;
     if (filtre.p === "date") return v.date === filtre.date;
+    if (filtre.p === "periode") return v.date >= filtre.du && v.date <= filtre.au;
     if (filtre.p === "mois") return v.date.slice(0, 7) === auj.slice(0, 7);
     if (filtre.p === "annee") return v.date.slice(0, 4) === auj.slice(0, 4);
     return true;
@@ -606,7 +611,8 @@ function ventesFiltrees(avecAnnulees) {
 function libellePeriode() {
   const auj = aujourdhui();
   const l = { jour: `Aujourd'hui, ${jourLong(auj)}`, date: jourLong(filtre.date), mois: `Mois de ${moisLong(auj)}`,
-              annee: `Année ${auj.slice(0, 4)}`, tout: "Toutes les ventes enregistrées" }[filtre.p];
+              annee: `Année ${auj.slice(0, 4)}`, tout: "Toutes les ventes enregistrées",
+              periode: filtre.du === filtre.au ? jourLong(filtre.du) : `Du ${jourLong(filtre.du)} au ${jourLong(filtre.au)}` }[filtre.p];
   return l + (filtre.lieu ? ` · ${filtre.lieu} seulement` : " · tous les lieux");
 }
 
@@ -614,6 +620,8 @@ function afficherBilan() {
   document.querySelectorAll("#segPeriode button").forEach(b => b.classList.toggle("actif", b.dataset.p === filtre.p));
   $("bilanDate").hidden = filtre.p !== "date";
   $("bilanDate").value = filtre.date;
+  $("periodeDates").hidden = filtre.p !== "periode";
+  $("bilanDu").value = filtre.du; $("bilanAu").value = filtre.au;
   $("bilanLieu").value = filtre.lieu;
   $("periodeLib").textContent = libellePeriode();
   const V = ventesFiltrees(false), Vtous = ventesFiltrees(true);
@@ -725,6 +733,14 @@ function afficherBilan() {
 }
 document.querySelectorAll("#segPeriode button").forEach(b => b.onclick = () => { filtre.p = b.dataset.p; filtre.toutVoir = false; afficherBilan(); });
 $("bilanDate").onchange = e => { filtre.date = e.target.value || aujourdhui(); afficherBilan(); };
+// Période libre : si les dates sont inversées, on les remet dans l'ordre.
+function majPeriode() {
+  let du = $("bilanDu").value || filtre.du, au = $("bilanAu").value || filtre.au;
+  if (du > au) [du, au] = [au, du];
+  filtre.du = du; filtre.au = au; filtre.toutVoir = false; afficherBilan();
+}
+$("bilanDu").onchange = majPeriode;
+$("bilanAu").onchange = majPeriode;
 $("bilanLieu").onchange = e => { filtre.lieu = e.target.value; afficherBilan(); };
 
 // Export pour tableur (Excel, LibreOffice) : une ligne par article vendu.
@@ -746,7 +762,7 @@ $("btnExport").onclick = () => {
   const csv = "﻿" + lignes.map(r => r.map(c => /[;"\n]/.test(c) ? `"${String(c).replace(/"/g, '""')}"` : c).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const suffixe = { jour: aujourdhui(), date: filtre.date, mois: aujourdhui().slice(0, 7), annee: aujourdhui().slice(0, 4), tout: "tout" }[filtre.p];
+  const suffixe = { jour: aujourdhui(), date: filtre.date, mois: aujourdhui().slice(0, 7), annee: aujourdhui().slice(0, 4), tout: "tout", periode: `${filtre.du}_au_${filtre.au}` }[filtre.p];
   a.download = `ventes-vergers-foucault-${suffixe}${filtre.lieu ? "-" + filtre.lieu.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") : ""}.csv`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
