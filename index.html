@@ -609,7 +609,7 @@
     </div>
   </div>
   <div class="sauvegarde">
-    <div class="s-txt"><b>💾 Sauvegarde des données</b><span id="infoSauvegarde"></span></div>
+    <div class="s-txt"><b>💾 Sauvegarde des articles et réglages</b><span id="infoSauvegarde"></span></div>
     <button class="btn-principal" id="btnSauver">💾 Sauvegarder</button>
     <button class="btn-secondaire" id="btnRestaurer">📂 Restaurer</button>
     <input type="file" id="fichierRestaurer" accept=".json,application/json" hidden>
@@ -1417,8 +1417,8 @@ function infoSauvegarde() {
   const nbVentes = lire(CLE_VENTES, []).length;
   if (!d) {
     $("infoSauvegarde").innerHTML = nbVentes
-      ? '<span class="s-alerte">Aucune sauvegarde faite pour l\'instant.</span> Pensez à sauvegarder après chaque samedi de vente.'
-      : "Pensez à sauvegarder après chaque samedi de vente.";
+      ? '<span class="s-alerte">Aucune sauvegarde faite pour l\'instant.</span> Articles, prix et tickets en attente de cette tablette, à restaurer en cas de changement de tablette.'
+      : "Articles, prix et tickets en attente de cette tablette, à restaurer en cas de changement de tablette.";
     return;
   }
   const jours = Math.floor((Date.now() - new Date(d)) / 86400000);
