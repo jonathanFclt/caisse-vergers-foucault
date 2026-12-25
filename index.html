@@ -503,7 +503,6 @@
 
 <main id="vueAccueil" class="vue active">
   <section class="hero">
-    <div class="hero-video" id="heroVideo" aria-hidden="true"></div>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="pomme-hero" aria-hidden="true">
   <defs>
     <radialGradient id="vfChair2" cx="42%" cy="48%" r="62%">
@@ -529,7 +528,7 @@
     <p class="sous-hero">Pommes, poires, jus et produits de la ferme · La Giberdière, Vallères</p>
     <div class="modules">
       <button class="module m-vente" id="btnVente"><span class="m-ic">🧾</span><span class="m-titre">Vente</span>
-        <span class="m-desc">Caisse, articles, bilan des ventes</span></button>
+        <span class="m-desc">Caisse, articles, tickets</span></button>
       <button class="module m-mo" data-aller="vueMainOeuvre"><span class="m-ic">👷</span><span class="m-titre">Main d'œuvre</span>
         <span class="m-desc">Ouvriers et saisonniers</span></button>
     </div>
@@ -1950,24 +1949,6 @@ afficherCaisse();
 afficherAccueil();
 document.body.classList.add("hors-vente", "accueil");
 
-// Vidéo des vergers en boucle derrière l'en-tête de l'accueil (fichier video-fond.mp4, marche hors ligne).
-(function () {
-  const zone = document.getElementById("heroVideo");
-  const v = document.createElement("video");
-  v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
-  v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.preload = "auto";
-  v.src = "video-fond.mp4";
-  v.addEventListener("playing", () => zone.classList.add("prete"));
-  v.addEventListener("error", () => zone.remove());   // pas de vidéo : on garde le fond vert
-  zone.appendChild(v);
-  const jouer = () => v.play().catch(() => {});
-  jouer();
-  // On met en pause quand l'accueil n'est pas affiché (économise la batterie).
-  setInterval(() => {
-    const vis = document.getElementById("vueAccueil").classList.contains("active") && !document.hidden;
-    if (vis && v.paused) jouer(); else if (!vis && !v.paused) v.pause();
-  }, 1000);
-})();
 </script>
 </body>
 </html>
