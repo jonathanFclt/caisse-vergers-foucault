@@ -459,6 +459,9 @@
     .lignes { max-height: 240px; }
   }
   .modules-un { grid-template-columns: minmax(260px, 340px); justify-content: center; }
+  header h1 .logo { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+                   transition: transform 3s linear; }
+  header h1 .logo.appui { transform: scale(1.35) rotate(-12deg); }
 </style>
 </head>
 <body>
@@ -495,7 +498,6 @@
       <button data-vue="vueAccueil" class="actif" title="Accueil">🏠</button>
       <button data-vue="vueCaisse">🧾 Caisse</button>
       <button data-vue="vueArticles">📋 Articles</button>
-      <button data-vue="vueReglages" title="Réglages">⚙️</button>
     </nav>
     <button class="pill-sync off" id="pillSync">☁️</button>
     <button class="btn-theme" id="btnTheme">🌙 Mode sombre</button>
@@ -1649,7 +1651,18 @@ initSynchroUI(() => {
   const ids = lire(CLE_VENTES, []).map(v => v.id);
   if (ids.length) { Synchro.ajouter(ids); toast(ids.length > 1 ? `☁️ Envoi des ${ids.length} ventes déjà enregistrées…` : "☁️ Envoi de la vente déjà enregistrée…"); }
 });
-$("pillSync").onclick = () => montrerVue("vueReglages");
+// Réglages cachés : appui long (3 s) sur la petite pomme du titre.
+(function () {
+  const logo = document.querySelector("header h1 .logo");
+  let minuteur = null;
+  const annuler = () => { clearTimeout(minuteur); minuteur = null; logo.classList.remove("appui"); };
+  logo.addEventListener("pointerdown", e => {
+    e.preventDefault(); annuler(); logo.classList.add("appui");
+    minuteur = setTimeout(() => { annuler(); if (navigator.vibrate) navigator.vibrate(60); montrerVue("vueReglages"); }, 3000);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => logo.addEventListener(ev, annuler));
+  logo.addEventListener("contextmenu", e => e.preventDefault());
+})();
 
 // ===================== Page d'accueil =====================
 function afficherAccueil() {
