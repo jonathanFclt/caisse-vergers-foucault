@@ -527,9 +527,11 @@
     <h2>Les Vergers Foucault</h2>
     <p class="slogan">Un p'tit goût de paradis…</p>
     <p class="sous-hero">Pommes, poires, jus et produits de la ferme · La Giberdière, Vallères</p>
-    <div class="modules modules-un">
+    <div class="modules">
       <button class="module m-vente" id="btnBilan"><span class="m-ic">📊</span><span class="m-titre">Bilan</span>
         <span class="m-desc">Statistiques des ventes</span></button>
+      <button class="module m-mo" data-aller="vueMainOeuvre"><span class="m-ic">👷</span><span class="m-titre">Main d'œuvre</span>
+        <span class="m-desc">Ouvriers et saisonniers</span></button>
     </div>  </section>
   <div class="accueil-corps">
         <div class="acc-blocs acc-logo">
@@ -550,6 +552,50 @@
       </div>
     </div>
     <p class="pied-acc">Une exploitation familiale de 8 hectares entre Loire et Indre, tenue depuis quatre générations.</p>
+  </div>
+</main>
+
+<main id="vueMainOeuvre" class="vue">
+  <div id="moListe">
+    <div class="barre"><h2>👷 Main d'œuvre</h2></div>
+    <p class="mo-aide">Choisis le travail saisonnier pour saisir les heures des salariés.</p>
+    <div class="mo-taches" id="moTaches"></div>
+  </div>
+  <div id="moTache" hidden>
+    <div class="barre mo-barre">
+      <button class="btn-secondaire" id="moRetour">← Travaux</button>
+      <h2 id="moTitre"></h2>
+      <button class="btn-danger" id="moSupprTache" hidden>🗑 Supprimer ce travail</button>
+    </div>
+    <div class="mo-grille">
+      <section class="mo-bloc">
+        <div class="mo-jour">
+          <button class="btn-secondaire" id="moJourAvant" aria-label="Jour précédent">◀</button>
+          <div class="mo-jour-c"><b id="moDateTxt"></b><input type="date" id="moDate"></div>
+          <button class="btn-secondaire" id="moJourApres" aria-label="Jour suivant">▶</button>
+        </div>
+        <button class="mo-standard" id="moStandard">⏱ Journée standard : 7,5 h pour tous</button>
+        <div id="moLignes"></div>
+        <div class="mo-total-jour">Total du jour <b id="moTotalJour">0 h</b></div>
+        <div class="mo-ajout">
+          <input type="text" id="moNomSal" list="moListeSal" placeholder="Nom du salarié" autocomplete="off">
+          <datalist id="moListeSal"></datalist>
+          <button class="btn-principal" id="moAjoutSal">➕ Ajouter le salarié</button>
+        </div>
+      </section>
+      <section class="mo-bloc">
+        <h3>📊 Récapitulatif</h3>
+        <div class="mo-onglets" id="moOnglets">
+          <button data-p="semaine" class="actif">Semaine</button><button data-p="mois">Mois</button><button data-p="tout">Tout</button>
+        </div>
+        <div class="mo-periode" id="moPeriode">
+          <button class="btn-secondaire" id="moPerAvant" aria-label="Période précédente">◀</button>
+          <b id="moPerTxt"></b>
+          <button class="btn-secondaire" id="moPerApres" aria-label="Période suivante">▶</button>
+        </div>
+        <div id="moRecap"></div>
+      </section>
+    </div>
   </div>
 </main>
 
@@ -602,6 +648,20 @@
   </div>
   </div>
 </main>
+
+<div class="voile" id="voileMo">
+  <div class="fenetre" role="dialog" aria-modal="true">
+    <h2>➕ Nouveau travail saisonnier</h2>
+    <label for="moNomTache">Nom du travail</label>
+    <input type="text" id="moNomTache" placeholder="ex. Éclaircissage, Désherbage…">
+    <label>Icône</label>
+    <div class="mo-icones" id="moIcones"></div>
+    <div class="mo-actions">
+      <button class="btn-secondaire" id="moAnnulerTache">Annuler</button>
+      <button class="btn-principal" id="moValiderTache">Ajouter</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 <script>
@@ -1033,13 +1093,218 @@ window.addEventListener("online", () => actualiser(false));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) actualiser(false); });
 
 
+// ===================== Main d'œuvre =====================
+const CLE_MO_TACHES = "vf_mo_taches_v1", CLE_MO_SAL = "vf_mo_salaries_v1", CLE_MO_H = "vf_mo_heures_v1";
+const MO_DEFAUT = [
+  { id: "taille", nom: "Taille", icone: "✂️", salaries: [] },
+  { id: "cueillette", nom: "Cueillette", icone: "🍎", salaries: [] },
+  { id: "filet", nom: "Filet", icone: "🕸️", salaries: [] },
+];
+const MO_ICONES = ["🌱", "🌸", "🍐", "🌿", "🚜", "🧺", "🔧", "💧", "🪵", "🐝", "📦", "🧤"];
+let moTaches = lire(CLE_MO_TACHES, null) || MO_DEFAUT.map(t => ({ ...t }));
+let moSal = lire(CLE_MO_SAL, []);
+let moH = lire(CLE_MO_H, {});            // { "tacheId|AAAA-MM-JJ": { salarieId: heures } }
+let moCourante = null, moDate = aujourdhui();
+const moSauver = () => { localStorage.setItem(CLE_MO_TACHES, JSON.stringify(moTaches));
+  localStorage.setItem(CLE_MO_SAL, JSON.stringify(moSal)); localStorage.setItem(CLE_MO_H, JSON.stringify(moH)); };
+const moId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const moFmtH = h => (Math.round(h * 100) / 100).toLocaleString("fr-FR") + " h";
+const moNomSal = id => (moSal.find(x => x.id === id) || { nom: "?" }).nom;
+const moEchap = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const moDateLongue = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const moDateCourte = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "2-digit" });
+function moJoursTache(tid) {   // [[date, {sal: h}], ...] du plus récent au plus ancien
+  return Object.entries(moH).filter(([k]) => k.startsWith(tid + "|")).map(([k, v]) => [k.split("|")[1], v])
+    .filter(([, v]) => Object.values(v).some(h => h > 0)).sort((a, b) => b[0].localeCompare(a[0]));
+}
+const moSomme = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+function afficherMainOeuvre() {
+  $("moListe").hidden = !!moCourante; $("moTache").hidden = !moCourante;
+  if (moCourante) return afficherMoTache();
+  const z = $("moTaches"); z.innerHTML = "";
+  moTaches.forEach(t => {
+    const tot = moJoursTache(t.id).reduce((a, [, v]) => a + moSomme(v), 0);
+    const b = document.createElement("button"); b.className = "mo-carte";
+    b.innerHTML = `<span class="ic">${t.icone}</span><span class="nm">${moEchap(t.nom)}</span>
+      <span class="st">${t.salaries.length} salarié${t.salaries.length > 1 ? "s" : ""} · ${moFmtH(tot)}</span>`;
+    b.onclick = () => { moCourante = t.id; moDate = moRef = aujourdhui(); afficherMainOeuvre(); window.scrollTo(0, 0); };
+    z.appendChild(b);
+  });
+  const a = document.createElement("button"); a.className = "mo-carte ajout";
+  a.innerHTML = `<span class="ic">➕</span><span class="nm">Ajouter un travail</span><span class="st">saisonnier</span>`;
+  a.onclick = ouvrirMoNouveau; z.appendChild(a);
+}
+
+function afficherMoTache() {
+  const t = moTaches.find(x => x.id === moCourante); if (!t) { moCourante = null; return afficherMainOeuvre(); }
+  $("moTitre").textContent = `${t.icone} ${t.nom}`;
+  $("moSupprTache").hidden = MO_DEFAUT.some(d => d.id === t.id);
+  $("moDate").value = moDate; $("moDateTxt").textContent = moDateLongue(moDate);
+  const cle = t.id + "|" + moDate, jour = moH[cle] || {};
+  // salariés de ce travail + ceux qui ont des heures ce jour-là (même retirés depuis)
+  const ids = [...t.salaries, ...Object.keys(jour).filter(id => !t.salaries.includes(id) && jour[id] > 0)];
+  const z = $("moLignes"); z.innerHTML = "";
+  if (!ids.length) z.innerHTML = `<div class="vide">Aucun salarié pour l'instant.<br>Ajoute-les ci-dessous.</div>`;
+  ids.forEach(id => {
+    const l = document.createElement("div"); l.className = "mo-ligne";
+    const h = jour[id] || 0;
+    l.innerHTML = `<span class="nm">${moEchap(moNomSal(id))}</span>
+      <button class="btn-secondaire pas" data-d="-0.5" aria-label="moins une demi-heure">−</button>
+      <input type="text" inputmode="decimal" value="${h ? String(h).replace(".", ",") : ""}" placeholder="0" aria-label="Heures">
+      <button class="btn-secondaire pas" data-d="0.5" aria-label="plus une demi-heure">+</button><span class="uh">h</span>
+      <button class="retire" title="Retirer ce salarié de ce travail">✕</button>`;
+    const inp = l.querySelector("input");
+    const poser = v => { v = Math.max(0, Math.min(24, Math.round(v * 4) / 4));
+      moH[cle] = moH[cle] || {}; if (v > 0) moH[cle][id] = v; else delete moH[cle][id];
+      if (!Object.keys(moH[cle]).length) delete moH[cle];
+      moSauver(); inp.value = v ? String(v).replace(".", ",") : ""; majMoTotaux(); };
+    l.querySelectorAll(".pas").forEach(b => b.onclick = () => poser((parseFloat(inp.value.replace(",", ".")) || 0) + +b.dataset.d));
+    inp.onchange = () => poser(parseFloat(inp.value.replace(",", ".")) || 0);
+    inp.onfocus = () => inp.select();
+    const r = l.querySelector(".retire");
+    if (!t.salaries.includes(id)) r.remove();
+    else r.onclick = () => {
+      if (!r.classList.contains("arme")) { r.classList.add("arme"); r.textContent = "Retirer ?";
+        setTimeout(() => { r.classList.remove("arme"); r.textContent = "✕"; }, 3000); return; }
+      t.salaries = t.salaries.filter(x => x !== id); moSauver(); afficherMoTache();
+      toast(`${moNomSal(id)} retiré de « ${t.nom} » (ses heures sont gardées)`);
+    };
+    z.appendChild(l);
+  });
+  $("moListeSal").innerHTML = moSal.filter(x => !t.salaries.includes(x.id)).map(x => `<option value="${moEchap(x.nom)}">`).join("");
+  majMoTotaux();
+}
+
+function majMoTotaux() {
+  const t = moTaches.find(x => x.id === moCourante);
+  $("moTotalJour").textContent = moFmtH(moSomme(moH[t.id + "|" + moDate] || {}));
+  majMoRecap();
+}
+
+// ----- Récapitulatif : semaine / mois / tout -----
+let moPer = "semaine", moRef = aujourdhui();
+const moJ = d => new Date(d + "T12:00:00");
+const moISO = d => d.toLocaleDateString("fr-CA");
+function moLundi(ref) { const d = moJ(ref); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function moNumSemaine(dt) { const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
+  const j = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - j);
+  return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); }
+function majMoRecap() {
+  const t = moTaches.find(x => x.id === moCourante), z = $("moRecap");
+  document.querySelectorAll("#moOnglets button").forEach(b => b.classList.toggle("actif", b.dataset.p === moPer));
+  $("moPeriode").hidden = moPer === "tout";
+  const tous = moJoursTache(t.id);
+  let jours, cols = null;
+  if (moPer === "semaine") {
+    const l = moLundi(moRef); cols = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(l); d.setDate(l.getDate() + i); cols.push(moISO(d)); }
+    const fin = moJ(cols[6]);
+    $("moPerTxt").textContent = `Semaine ${moNumSemaine(l)} · du ${l.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} au ${fin.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}`;
+    jours = tous.filter(([d]) => d >= cols[0] && d <= cols[6]);
+  } else if (moPer === "mois") {
+    const m = moRef.slice(0, 7), txt = moJ(moRef).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    $("moPerTxt").textContent = txt.charAt(0).toUpperCase() + txt.slice(1);
+    jours = tous.filter(([d]) => d.startsWith(m));
+  } else jours = tous;
+  const parSal = {};
+  jours.forEach(([d, v]) => Object.entries(v).forEach(([id, h]) => {
+    if (h > 0) { const o = parSal[id] = parSal[id] || { h: 0, j: 0, parJour: {}, parSem: {} };
+      o.h += h; o.j++; o.parJour[d] = h; const w = moNumSemaine(moJ(d)); o.parSem[w] = (o.parSem[w] || 0) + h; } }));
+  if (!jours.length) { z.innerHTML = `<div class="vide">Aucune heure sur cette période.</div>`; return; }
+  const ids = Object.keys(parSal).sort((a, b) => moNomSal(a).localeCompare(moNomSal(b), "fr"));
+  const total = ids.reduce((a, id) => a + parSal[id].h, 0);
+  const hc = h => h ? (Math.round(h * 100) / 100).toLocaleString("fr-FR") : "–";
+  let html;
+  if (moPer === "semaine") {
+    const noms = ["L", "M", "M", "J", "V", "S", "D"];
+    const totJ = cols.map(d => moSomme((jours.find(([x]) => x === d) || [0, {}])[1]));
+    html = `<div class="defile"><table class="sem"><tr><th>Salarié</th>${cols.map((d, i) => `<th class="n" title="${moDateCourte(d)}">${noms[i]}<br>${+d.slice(8)}</th>`).join("")}<th class="n">Total</th></tr>` +
+      ids.map(id => `<tr><td>${moEchap(moNomSal(id))}</td>${cols.map(d => `<td class="n${parSal[id].parJour[d] ? "" : " vide0"}">${hc(parSal[id].parJour[d])}</td>`).join("")}<td class="n"><b>${hc(parSal[id].h)}</b></td></tr>`).join("") +
+      `<tr class="tot"><td>Total</td>${totJ.map(h => `<td class="n">${hc(h)}</td>`).join("")}<td class="n">${hc(total)}</td></tr></table></div>`;
+  } else if (moPer === "mois") {
+    const sems = [...new Set(jours.map(([d]) => moNumSemaine(moJ(d))))].sort((a, b) => {
+      const ka = jours.find(([d]) => moNumSemaine(moJ(d)) === a)[0], kb = jours.find(([d]) => moNumSemaine(moJ(d)) === b)[0]; return ka.localeCompare(kb); });
+    html = `<div class="defile"><table class="sem"><tr><th>Salarié</th>${sems.map(w => `<th class="n">S${w}</th>`).join("")}<th class="n">Jours</th><th class="n">Total</th></tr>` +
+      ids.map(id => `<tr><td>${moEchap(moNomSal(id))}</td>${sems.map(w => `<td class="n${parSal[id].parSem[w] ? "" : " vide0"}">${hc(parSal[id].parSem[w])}</td>`).join("")}<td class="n">${parSal[id].j}</td><td class="n"><b>${hc(parSal[id].h)}</b></td></tr>`).join("") +
+      `<tr class="tot"><td>Total</td>${sems.map(w => `<td class="n">${hc(ids.reduce((a, id) => a + (parSal[id].parSem[w] || 0), 0))}</td>`).join("")}<td class="n">${jours.length} j</td><td class="n">${hc(total)}</td></tr></table></div>`;
+  } else {
+    html = `<table><tr><th>Salarié</th><th class="n">Jours</th><th class="n">Heures</th></tr>` +
+      ids.map(id => `<tr><td>${moEchap(moNomSal(id))}</td><td class="n">${parSal[id].j}</td><td class="n">${moFmtH(parSal[id].h)}</td></tr>`).join("") +
+      `<tr class="tot"><td>Total</td><td class="n">${jours.length} j</td><td class="n">${moFmtH(total)}</td></tr></table>`;
+  }
+  html += `<table><tr><th>Jour</th><th class="n">Salariés</th><th class="n">Heures</th></tr>` +
+    jours.map(([d, v]) => `<tr class="lien${d === moDate ? " sel" : ""}" data-d="${d}"><td>${moDateCourte(d)}</td>
+      <td class="n">${Object.values(v).filter(h => h > 0).length}</td><td class="n">${moFmtH(moSomme(v))}</td></tr>`).join("") + `</table>`;
+  z.innerHTML = html;
+  z.querySelectorAll("tr.lien").forEach(tr => tr.onclick = () => { moDate = tr.dataset.d; afficherMoTache(); window.scrollTo(0, 0); });
+}
+document.querySelectorAll("#moOnglets button").forEach(b => b.onclick = () => { moPer = b.dataset.p; moRef = moDate; majMoRecap(); });
+function moDecalerPer(n) { const d = moJ(moRef);
+  if (moPer === "semaine") d.setDate(d.getDate() + 7 * n); else { d.setDate(1); d.setMonth(d.getMonth() + n); }
+  moRef = moISO(d); majMoRecap(); }
+$("moPerAvant").onclick = () => moDecalerPer(-1);
+$("moPerApres").onclick = () => moDecalerPer(1);
+$("moStandard").onclick = () => {
+  const t = moTaches.find(x => x.id === moCourante);
+  if (!t.salaries.length) { toast("Ajoute d'abord les salariés"); $("moNomSal").focus(); return; }
+  const cle = t.id + "|" + moDate; moH[cle] = moH[cle] || {};
+  t.salaries.forEach(id => moH[cle][id] = 7.5); moSauver(); afficherMoTache();
+  toast(`7,5 h saisies pour ${t.salaries.length} salarié${t.salaries.length > 1 ? "s" : ""}`);
+};
+
+function moDecaler(n) { const d = new Date(moDate + "T12:00:00"); d.setDate(d.getDate() + n); moDate = d.toLocaleDateString("fr-CA"); moRef = moDate; afficherMoTache(); }
+$("moJourAvant").onclick = () => moDecaler(-1);
+$("moJourApres").onclick = () => moDecaler(1);
+$("moDate").onchange = e => { if (e.target.value) { moDate = e.target.value; moRef = moDate; afficherMoTache(); } };
+$("moRetour").onclick = () => { moCourante = null; afficherMainOeuvre(); };
+function moAjouterSal() {
+  const nom = $("moNomSal").value.trim().replace(/\s+/g, " "); if (!nom) { $("moNomSal").focus(); return; }
+  const t = moTaches.find(x => x.id === moCourante);
+  let s = moSal.find(x => x.nom.toLowerCase() === nom.toLowerCase());
+  if (!s) { s = { id: moId(), nom }; moSal.push(s); }
+  if (t.salaries.includes(s.id)) { toast(`${s.nom} est déjà dans la liste`); return; }
+  t.salaries.push(s.id); moSauver(); $("moNomSal").value = ""; afficherMoTache();
+  toast(`${s.nom} ajouté à « ${t.nom} »`);
+}
+$("moAjoutSal").onclick = moAjouterSal;
+$("moNomSal").onkeydown = e => { if (e.key === "Enter") moAjouterSal(); };
+$("moSupprTache").onclick = () => {
+  const b = $("moSupprTache");
+  if (!b.classList.contains("arme")) { b.classList.add("arme"); b.textContent = "Appuie encore : supprime aussi ses heures";
+    setTimeout(() => { b.classList.remove("arme"); b.textContent = "🗑 Supprimer ce travail"; }, 3500); return; }
+  const id = moCourante; moTaches = moTaches.filter(x => x.id !== id);
+  Object.keys(moH).forEach(k => { if (k.startsWith(id + "|")) delete moH[k]; });
+  moSauver(); moCourante = null; b.classList.remove("arme"); b.textContent = "🗑 Supprimer ce travail"; afficherMainOeuvre();
+};
+let moIcone = MO_ICONES[0];
+function ouvrirMoNouveau() {
+  moIcone = MO_ICONES[0]; $("moNomTache").value = "";
+  $("moIcones").innerHTML = MO_ICONES.map(i => `<button type="button" data-i="${i}">${i}</button>`).join("");
+  const maj = () => $("moIcones").querySelectorAll("button").forEach(b => b.classList.toggle("choisi", b.dataset.i === moIcone));
+  $("moIcones").querySelectorAll("button").forEach(b => b.onclick = () => { moIcone = b.dataset.i; maj(); }); maj();
+  $("voileMo").classList.add("ouvert"); setTimeout(() => $("moNomTache").focus(), 50);
+}
+const fermerMo = () => $("voileMo").classList.remove("ouvert");
+$("moAnnulerTache").onclick = fermerMo;
+$("voileMo").onclick = e => { if (e.target.id === "voileMo") fermerMo(); };
+$("moValiderTache").onclick = () => {
+  const nom = $("moNomTache").value.trim(); if (!nom) { $("moNomTache").focus(); return; }
+  if (moTaches.some(t => t.nom.toLowerCase() === nom.toLowerCase())) { toast("Ce travail existe déjà"); return; }
+  moTaches.push({ id: moId(), nom, icone: moIcone, salaries: [] }); moSauver(); fermerMo(); afficherMainOeuvre();
+  toast(`Travail « ${nom} » ajouté`);
+};
+$("moNomTache").onkeydown = e => { if (e.key === "Enter") $("moValiderTache").click(); };
+
 // ===================== Accueil / Bilan =====================
 function montrerVue(id) {
   document.querySelectorAll(".vue").forEach(v => v.classList.toggle("active", v.id === id));
   document.body.classList.toggle("accueil", id === "vueAccueil");
   window.scrollTo(0, 0);
   if (id === "vueBilan") afficherBilan();
+  if (id === "vueMainOeuvre") { moCourante = null; afficherMainOeuvre(); }
 }
+document.querySelectorAll(".modules [data-aller], .bientot [data-aller]").forEach(b => b.onclick = () => montrerVue(b.dataset.aller));
 $("btnBilan").onclick = () => montrerVue("vueBilan");
 $("btnAccueil").onclick = () => montrerVue("vueAccueil");
 document.body.classList.add("accueil");
