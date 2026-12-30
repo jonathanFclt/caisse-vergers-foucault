@@ -1597,6 +1597,18 @@ initSynchroUI(() => {
   const ids = lire(CLE_VENTES, []).map(v => v.id);
   if (ids.length) { Synchro.ajouter(ids); toast(ids.length > 1 ? `☁️ Envoi des ${ids.length} ventes déjà enregistrées…` : "☁️ Envoi de la vente déjà enregistrée…"); }
 });
+// Plein écran automatique sur tablette : si l'appli s'ouvre avec la barre d'adresse de Chrome
+// (raccourci au lieu d'appli installée), le premier toucher passe en plein écran.
+(function () {
+  const installee = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+  const tactile = matchMedia("(pointer: coarse)").matches;
+  if (installee || !tactile || !document.documentElement.requestFullscreen) return;
+  const pleinEcran = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  };
+  document.addEventListener("pointerup", pleinEcran, true);
+})();
+
 // Réglages cachés : appui long (3 s) sur la petite pomme du titre.
 (function () {
   const logo = document.querySelector("header h1 .logo");
