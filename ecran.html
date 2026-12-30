@@ -37,6 +37,7 @@
   .compte.fruits { --c:var(--vert); } .compte.vins { --c:var(--vin); }
   .c-tete { display:flex; justify-content:space-between; gap:10px; background:var(--c); color:#fff; font-weight:700; font-size:18px; padding:6px 10px; }
   .c-tete b { font-size:22px; }
+  .c-tete small { display:block; font-weight:500; font-size:14px; opacity:.9; }
   .c-note { font-size:13px; color:var(--gris); padding:4px 10px 0; text-align:right; }
   .compte ul { border-top:0; margin:0; padding:2px 10px; }
   .compte li:last-child { border-bottom:0; }
@@ -173,10 +174,10 @@ function dessiner(obj) {
     return `<article class="ticket${nouveau ? " nouveau" : ""}">
       <div class="t-tete"><span class="t-nom">${esc(nomTicket(t))}</span><span class="t-total">${euro(total)}</span></div>
       <div class="t-info">${t.nom && t.anniv ? esc(t.nom) + " · " : ""}Mis de côté à ${heure} · ${L.length} article${L.length > 1 ? "s" : ""}</div>
-      ${hv && v ? '<div class="deux">⚠️ 2 comptes, à régler séparément</div>' : ""}
+      ${hv && v ? '<div class="deux">⚠️ 2 comptes (Vincent Foucault et Cocteaux), à régler séparément</div>' : ""}
       ${(t.dejaRegle || []).map(r => `<div class="t-regle">✓ ${r.partie === "vins" ? "Vins" : "Fruits"} déjà réglés (${euro(r.montant)})</div>`).join("")}
-      ${hv ? compte("fruits", "🍎 Fruits Verger Foucault", L.filter(l => !estVin(l)), sommeFruits(L), sommeFruits(L) !== brutF ? `<div class="c-note">arrondi, au lieu de ${euro(brutF)}</div>` : "") : ""}
-      ${v ? compte("vins", "🍷 Vins", L.filter(estVin), sommeVins(L), "") : ""}
+      ${hv ? compte("fruits", "🍎 Fruits Verger Foucault<small>Compte Vincent Foucault</small>", L.filter(l => !estVin(l)), sommeFruits(L), sommeFruits(L) !== brutF ? `<div class="c-note">arrondi, au lieu de ${euro(brutF)}</div>` : "") : ""}
+      ${v ? compte("vins", "🍷 Vins<small>Compte Cocteaux</small>", L.filter(estVin), sommeVins(L), "") : ""}
     </article>`;
   }).join("");
   dejaVus = vus;
