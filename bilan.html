@@ -755,7 +755,7 @@ function afficherBilan() {
   const pct = (a, b) => b ? Math.round(a / b * 100) + " %" : "—";
   let html = `<div class="tuiles">
     <div class="tuile principale"><div class="t-lib">Chiffre d'affaires</div><div class="t-val">${euro(total)}</div><div class="t-sous">${V.length} encaissement${V.length > 1 ? "s" : ""}</div></div>
-    <div class="tuile"><div class="t-lib">🍎 Hors vins</div><div class="t-val">${euro(hv)}</div><div class="t-sous">${pct(hv, total)} du total</div></div>
+    <div class="tuile"><div class="t-lib">🍎 Fruits Verger Foucault</div><div class="t-val">${euro(hv)}</div><div class="t-sous">${pct(hv, total)} du total</div></div>
     <div class="tuile"><div class="t-lib">🍷 Vins</div><div class="t-val">${euro(vi)}</div><div class="t-sous">${pct(vi, total)} du total</div></div>
     <div class="tuile"><div class="t-lib">Clients</div><div class="t-val">${nbClients}</div><div class="t-sous">tickets réglés</div></div>
     <div class="tuile"><div class="t-lib">Panier moyen</div><div class="t-val">${euro(panier)}</div><div class="t-sous">par client</div></div>
@@ -768,7 +768,7 @@ function afficherBilan() {
         <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalHorsVins || 0), 0)))}</td>
         <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalVins || 0), 0)))}</td><td class="n"><b>${euro(t)}</b></td><td class="n">${pct(t, total)}</td></tr>`; };
     html += `<div class="bloc"><h3>Par lieu de vente</h3><table class="tab">
-      <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Hors vins</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Part</th></tr>
+      <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Fruits</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Part</th></tr>
       ${Object.keys(LIEUX).map(ligneLieu).join("")}</table></div>`;
   }
 
@@ -779,7 +779,7 @@ function afficherBilan() {
     m[p.partie] = arrondi(m[p.partie] + p.montant); m.n++;
   }
   html += `<div class="bloc"><h3>Encaissements</h3><table class="tab">
-    <tr><th>Mode</th><th class="n">Nombre</th><th class="n">Hors vins</th><th class="n">Vins</th><th class="n">Total</th></tr>
+    <tr><th>Mode</th><th class="n">Nombre</th><th class="n">Fruits</th><th class="n">Vins</th><th class="n">Total</th></tr>
     ${Object.entries(pay).map(([m, x]) => `<tr><td>${m === "Espèces" ? "💶" : m === "Chèque" ? "🖊" : ""} ${m}</td><td class="n">${x.n}</td>
       <td class="n">${euro(x.horsVins)}</td><td class="n">${euro(x.vins)}</td><td class="n"><b>${euro(arrondi(x.horsVins + x.vins))}</b></td></tr>`).join("")}
     <tr class="tot"><td>Total</td><td class="n">${Object.values(pay).reduce((s, x) => s + x.n, 0)}</td><td class="n">${euro(hv)}</td><td class="n">${euro(vi)}</td><td class="n">${euro(total)}</td></tr>
@@ -821,7 +821,7 @@ function afficherBilan() {
     <tr><th>Quand</th><th>Lieu</th><th>Client</th><th>Partie</th><th>Articles</th><th class="n">Montant</th><th>Paiement</th><th></th></tr>
     ${liste.map(v => {
       const parts = (v.paiements || []).map(p => p.mode + (p.detailRecu ? ` (reçu ${euro(p.recu)} : ${p.detailRecu})` : "")).join(" + ");
-      const partie = v.partie ? (v.partie === "vins" ? "🍷 Vins" : "🍎 Hors vins") : "🍎+🍷";
+      const partie = v.partie ? (v.partie === "vins" ? "🍷 Vins" : "🍎 Fruits Verger Foucault") : "🍎+🍷";
       const quand = new Date(v.regleLe).toLocaleString("fr-FR", filtre.p === "jour" || filtre.p === "date"
         ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       return `<tr class="${v.annulee ? "annulee" : ""}"><td>${quand}</td><td><span class="badge-lieu">${esc(v.lieu)}</span></td>
@@ -872,7 +872,7 @@ $("btnExport").onclick = () => {
     for (const l of v.lignes) {
       const pay = (v.paiements || []).find(p => p.partie === partieDe(l));
       lignes.push([v.date.split("-").reverse().join("/"), d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-        v.lieu, v.anniv || "", estVin(l) ? "Vins" : "Hors vins", l.categorie, l.nom, n(l.quantite), l.mode === "kg" ? "kg" : "unité",
+        v.lieu, v.anniv || "", estVin(l) ? "Vins" : "Fruits Verger Foucault", l.categorie, l.nom, n(l.quantite), l.mode === "kg" ? "kg" : "unité",
         n(l.prix.toFixed(2)), n(l.total.toFixed(2)), pay ? pay.mode : ""]);
     }
   }
@@ -976,7 +976,7 @@ const Synchro = (() => {
     const c = conf(), t = await obtenirJeton(); let page = "", res = [];
     do {
       const r = await appel(U.docs(c.projectId) + "?pageSize=300" + (page ? "&pageToken=" + encodeURIComponent(page) : ""), { headers: { Authorization: "Bearer " + t } });
-      (r.documents || []).forEach(d => { const v = depuisDoc(d); if (v) res.push(v); });
+      (r.documents || []).forEach(d => { if (/\/_[^/]*$/.test(d.name || "")) return; const v = depuisDoc(d); if (v) res.push(v); });
       page = r.nextPageToken || "";
     } while (page);
     return res;

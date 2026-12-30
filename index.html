@@ -462,6 +462,7 @@
   header h1 .logo { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
                    transition: transform 3s linear; }
   header h1 .logo.appui { transform: scale(1.35) rotate(-12deg); }
+.arrondi-note{font-weight:400;opacity:.7;font-size:.85em}
 </style>
 </head>
 <body>
@@ -666,6 +667,7 @@
 
 <script>
 const CLE = "vf_articles_v4";
+const CLE_ART_MAJ = "vf_articles_maj_v1";   // date de la dernière modification des articles
 const CATEGORIES = ["Pommes", "Poires", "Jus de pomme", "Pommes de terre", "Miel", "Vins pétillants", "Vins tranquilles", "Autres"];
 const ICONES = { "Pommes": "🍎", "Poires": "🍐", "Jus de pomme": "🧃", "Pommes de terre": "🥔",
   "Vins pétillants": "🍾", "Vins tranquilles": "🍷", "Vins rosés": "🍷", "Vins blancs": "🥂", "Miel": "🍯", "Autres": "🧺" };
@@ -695,6 +697,12 @@ const EXEMPLES = [
 
 function nouvelId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
+function migrerArticles(liste) {
+  let change = false;
+  liste.forEach(a => { if (a.categorie === "Vins rosés" || a.categorie === "Vins blancs") {
+    a.categorie = /BIB/i.test(a.nom) ? "Vins tranquilles" : "Vins pétillants"; change = true; } });
+  return change;
+}
 function charger() {
   try {
     const brut = localStorage.getItem(CLE);
@@ -702,19 +710,20 @@ function charger() {
       const liste = JSON.parse(brut);
       // 30/12/2026 : « Vins rosés / Vins blancs » remplacées par « Vins pétillants / Vins tranquilles »
       // (les BIB sont des vins tranquilles, les bouteilles et cartons brut / demi-sec des pétillants).
-      let change = false;
-      liste.forEach(a => { if (a.categorie === "Vins rosés" || a.categorie === "Vins blancs") {
-        a.categorie = /BIB/i.test(a.nom) ? "Vins tranquilles" : "Vins pétillants"; change = true; } });
-      if (change) localStorage.setItem(CLE, JSON.stringify(liste));
+      if (migrerArticles(liste)) localStorage.setItem(CLE, JSON.stringify(liste));
       return liste;
     }
   } catch (e) { console.warn("Lecture impossible", e); }
   const articles = EXEMPLES.map(([nom, categorie, mode, prix, couleur], i) =>
     ({ id: nouvelId() + i, nom, categorie, mode, prix, couleur, actif: true }));
-  sauver(articles);
+  sauver(articles, "1970-01-01T00:00:00.000Z");   // liste d'exemple : la copie en ligne passe avant
   return articles;
 }
-function sauver(a) { localStorage.setItem(CLE, JSON.stringify(a)); }
+function sauver(a, maj) {
+  localStorage.setItem(CLE, JSON.stringify(a));
+  localStorage.setItem(CLE_ART_MAJ, maj || new Date().toISOString());
+  if (window.vfArticlesEnLigne) window.vfArticlesEnLigne.envoyer();
+}
 
 let articles = charger();
 let enEdition = null;
@@ -860,6 +869,11 @@ let ticket = (() => { try { return JSON.parse(localStorage.getItem(CLE_TICKET)) 
 let saisie = "";
 const sauverTicket = () => localStorage.setItem(CLE_TICKET, JSON.stringify(ticket));
 const arrondi = n => Math.round(n * 100) / 100;
+// Fruits Verger Foucault : sous-total arrondi au 10 centimes inférieur (34,47 € → 34,40 €). Vins : jamais arrondis.
+const arrondiFruits = n => Math.floor(Math.round(n * 100) / 10) / 10;
+const sommeFruits = ls => arrondiFruits(ls.filter(l => !estVin(l)).reduce((s, l) => s + l.total, 0));
+const sommeVins = ls => arrondi(ls.filter(estVin).reduce((s, l) => s + l.total, 0));
+const totalTicket = ls => arrondi(sommeFruits(ls) + sommeVins(ls));
 const qteTexte = (q, mode) => mode === "kg"
   ? q.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg"
   : q.toLocaleString("fr-FR") + (q > 1 ? " unités" : " unité");
@@ -960,7 +974,7 @@ function afficherTicket(defiler) {
   z.innerHTML = "";
   if (!ticket.length) z.innerHTML = '<div class="ticket-vide">Le ticket est vide.<br>Exemple : tapez 2,5 puis touchez « Pommes ».</div>';
   const groupes = [
-    { titre: "🍎 Fruits et autres produits", lignes: ticket.filter(l => !estVin(l)) },
+    { titre: "🍎 Fruits Verger Foucault", lignes: ticket.filter(l => !estVin(l)), fruits: true },
     { titre: "🍷 Vins", lignes: ticket.filter(estVin) },
   ].filter(g => g.lignes.length);
   for (const g of groupes) {
@@ -968,23 +982,23 @@ function afficherTicket(defiler) {
     z.append(h);
     for (const l of g.lignes) z.append(ligneTicket(l));
     const st = document.createElement("div"); st.className = "sous-total";
-    const lib = document.createElement("span"); lib.textContent = "Sous-total " + (g.titre.includes("Vins") ? "vins" : "hors vins");
-    const m = document.createElement("span"); m.textContent = euro(arrondi(g.lignes.reduce((s, l) => s + l.total, 0)));
+    const brut = arrondi(g.lignes.reduce((s, l) => s + l.total, 0)), net = g.fruits ? arrondiFruits(brut) : brut;
+    const lib = document.createElement("span"); lib.textContent = "Sous-total " + (g.fruits ? "fruits" : "vins");
+    if (net !== brut) { const a = document.createElement("small"); a.className = "arrondi-note"; a.textContent = ` (arrondi, au lieu de ${euro(brut)})`; lib.append(a); }
+    const m = document.createElement("span"); m.textContent = euro(net);
     st.append(lib, m); z.append(st);
   }
   if (typeof meta !== "undefined" && meta && meta.dejaRegle && meta.dejaRegle.length && ticket.length) {
     for (const r of meta.dejaRegle) {
       const d = document.createElement("div"); d.className = "sous-total"; d.style.opacity = ".75";
-      d.innerHTML = `<span>✓ ${r.partie === "vins" ? "Vins" : "Fruits et autres produits"} déjà réglés (${r.mode.toLowerCase()})</span><span>${euro(r.montant)}</span>`;
+      d.innerHTML = `<span>✓ ${r.partie === "vins" ? "Vins" : "Fruits Verger Foucault"} déjà réglés (${r.mode.toLowerCase()})</span><span>${euro(r.montant)}</span>`;
       z.append(d);
     }
   }
-  const total = arrondi(ticket.reduce((s, l) => s + l.total, 0));
-  $("total").textContent = euro(total);
-  const somme = ls => arrondi(ls.reduce((s, l) => s + l.total, 0));
+  $("total").textContent = euro(totalTicket(ticket));
   const hv = ticket.filter(l => !estVin(l)), v = ticket.filter(estVin);
   $("resumeST").innerHTML = (hv.length && v.length)
-    ? `<span>Hors vins <b>${euro(somme(hv))}</b></span><span>Vins <b>${euro(somme(v))}</b></span>` : "";
+    ? `<span>Fruits <b>${euro(sommeFruits(ticket))}</b></span><span>Vins <b>${euro(sommeVins(ticket))}</b></span>` : "";
   $("ticketInfo").textContent = ticket.length ? `${ticket.length} ligne${ticket.length > 1 ? "s" : ""}` : "";
   if (defiler) z.scrollTop = z.scrollHeight;
   if (typeof afficherEntete === "function" && meta) afficherEntete();
@@ -1161,13 +1175,13 @@ function dessinerListe() {
   for (const t of attente) {
     const c = document.createElement("div");
     c.className = "carte-attente" + (t.anniv && compte[t.anniv] > 1 ? " doublon" : "");
-    const hv = somme(t.lignes.filter(l => !estVin(l))), v = somme(t.lignes.filter(estVin));
+    const hv = t.lignes.some(l => !estVin(l)) ? sommeFruits(t.lignes) : 0, v = sommeVins(t.lignes);
     const heure = new Date(t.misDeCoteLe || t.creeLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    c.innerHTML = `<div class="ca-tete"><span class="anniv"></span><span class="ca-total">${euro(somme(t.lignes))}</span></div>
+    c.innerHTML = `<div class="ca-tete"><span class="anniv"></span><span class="ca-total">${euro(totalTicket(t.lignes))}</span></div>
       <div class="ca-nom"></div>
       <div class="ca-info">Mis de côté à ${heure} · ${t.lignes.length} article${t.lignes.length > 1 ? "s" : ""}</div>
-      <div class="ca-st">${hv ? `<span>🍎 Hors vins ${euro(hv)}</span>` : ""}${v ? `<span>🍷 Vins ${euro(v)}</span>` : ""}</div>
-      ${(t.dejaRegle || []).map(r => `<div class="ca-info" style="color:var(--vert);font-weight:700">✓ ${r.partie === "vins" ? "Vins" : "Fruits et autres produits"} déjà réglés (${euro(r.montant)}, ${r.mode.toLowerCase()})</div>`).join("")}
+      <div class="ca-st">${hv ? `<span>🍎 Fruits Verger Foucault ${euro(hv)}</span>` : ""}${v ? `<span>🍷 Vins ${euro(v)}</span>` : ""}</div>
+      ${(t.dejaRegle || []).map(r => `<div class="ca-info" style="color:var(--vert);font-weight:700">✓ ${r.partie === "vins" ? "Vins" : "Fruits Verger Foucault"} déjà réglés (${euro(r.montant)}, ${r.mode.toLowerCase()})</div>`).join("")}
       <ul></ul>
       <div class="ca-actions"><button class="btn-encaisser">💶 Encaisser</button><button class="btn-secondaire">▶ Reprendre</button><button class="btn-danger">Supprimer</button></div>`;
     c.querySelector(".anniv").textContent = t.anniv ? `🎂 ${t.anniv}` : `Client n°${t.numero}`;
@@ -1205,9 +1219,9 @@ function ouvrirEncaissement(src) {
   const L = src.lignes;
   const hv = L.filter(l => !estVin(l)), v = L.filter(estVin);
   enc = { src, parties: [] };
-  if (hv.length) enc.parties.push({ cle: "horsVins", titre: "🍎 Fruits et autres produits", montant: somme(hv), mode: null, recu: 0, detail: {}, juste: false });
+  if (hv.length) enc.parties.push({ cle: "horsVins", titre: "🍎 Fruits Verger Foucault", montant: sommeFruits(hv), mode: null, recu: 0, detail: {}, juste: false });
   if (v.length) enc.parties.push({ cle: "vins", titre: "🍷 Vins", montant: somme(v), mode: null, recu: 0, detail: {}, juste: false });
-  $("encTitre").textContent = `Encaisser · ${nomTicket(src.meta)} · ${euro(somme(L))}`;
+  $("encTitre").textContent = `Encaisser · ${nomTicket(src.meta)} · ${euro(totalTicket(L))}`;
   $("encErreur").textContent = "";
   dessinerEncaissement();
   $("voileEnc").classList.add("ouvert");
@@ -1218,7 +1232,7 @@ function dessinerEncaissement() {
   const deja = (enc.src.meta.dejaRegle || []);
   if (deja.length) {
     const n = document.createElement("p"); n.className = "note deja"; n.style.margin = "0 0 4px";
-    n.textContent = "Déjà réglé : " + deja.map(r => `${r.partie === "vins" ? "vins" : "fruits et autres produits"} ${euro(r.montant)} (${r.mode.toLowerCase()})`).join(", ");
+    n.textContent = "Déjà réglé : " + deja.map(r => `${r.partie === "vins" ? "vins" : "fruits Verger Foucault"} ${euro(r.montant)} (${r.mode.toLowerCase()})`).join(", ");
     z.append(n);
   }
   if (enc.parties.length > 1) {
@@ -1239,7 +1253,7 @@ function dessinerEncaissement() {
       <button class="btn-principal valider-partie"></button>`;
     d.querySelector(".partie-tete span").textContent = pt.titre;
     const bv = d.querySelector(".valider-partie");
-    bv.textContent = enc.parties.length > 1 ? `✓ Valider le paiement ${pt.cle === "vins" ? "des vins" : "des fruits et autres produits"}` : "✓ Valider le paiement";
+    bv.textContent = enc.parties.length > 1 ? `✓ Valider le paiement ${pt.cle === "vins" ? "des vins" : "des fruits Verger Foucault"}` : "✓ Valider le paiement";
     bv.disabled = !pt.mode;
     bv.onclick = () => validerPartie(pt);
     const modes = d.querySelector(".modes");
@@ -1319,7 +1333,8 @@ function validerPartie(p) {
     id: `${M.id}-${p.cle}`, ticketId: M.id, partie: p.cle, numero: M.numero, anniv: M.anniv || null, creeLe: M.creeLe,
     regleLe: new Date().toISOString(), date: aujourdhui(), lieu,
     lignes: L,
-    totalHorsVins: p.cle === "horsVins" ? somme(L) : 0, totalVins: p.cle === "vins" ? somme(L) : 0, total: somme(L),
+    totalHorsVins: p.cle === "horsVins" ? sommeFruits(L) : 0, totalVins: p.cle === "vins" ? sommeVins(L) : 0,
+    total: p.cle === "vins" ? sommeVins(L) : sommeFruits(L),
     paiements: [{ partie: p.cle, mode: p.mode, montant: p.montant,
                   recu: p.mode === "Espèces" && p.recu ? p.recu : null,
                   detailRecu: p.mode === "Espèces" && p.recu ? texteDetail(p) : null,
@@ -1343,7 +1358,7 @@ function validerPartie(p) {
     saisie = ""; afficherSaisie(); afficherTicket();
   }
   enc.parties = enc.parties.filter(x => x !== p);
-  const lib = p.cle === "vins" ? "Vins réglés" : "Fruits et autres produits réglés";
+  const lib = p.cle === "vins" ? "Vins réglés" : "Fruits Verger Foucault réglés";
   toast(`✓ ${M.anniv ? "🎂 " + M.anniv + " · " : ""}${lib} · ${euro(p.montant)}`);
   if (!enc.parties.length) { $("voileEnc").classList.remove("ouvert"); enc = null; }
   else { $("encErreur").textContent = ""; dessinerEncaissement(); }
@@ -1406,6 +1421,8 @@ $("btnRestaurer").onclick = () => {
     Object.keys(localStorage).filter(cleData).forEach(k => localStorage.removeItem(k));
     Object.entries(d.donnees).forEach(([k, v]) => { if (cleData(k)) localStorage.setItem(k, v); });
     localStorage.setItem(CLE_SAUVEGARDE, d.date);
+    // les articles restaurés deviennent la version de référence (aussi en ligne)
+    localStorage.setItem(CLE_ART_MAJ, new Date().toISOString()); localStorage.setItem("vf_articles_a_envoyer", "1");
     location.reload();
     return;
   }
@@ -1525,7 +1542,7 @@ const Synchro = (() => {
     const c = conf(), t = await obtenirJeton(); let page = "", res = [];
     do {
       const r = await appel(U.docs(c.projectId) + "?pageSize=300" + (page ? "&pageToken=" + encodeURIComponent(page) : ""), { headers: { Authorization: "Bearer " + t } });
-      (r.documents || []).forEach(d => { const v = depuisDoc(d); if (v) res.push(v); });
+      (r.documents || []).forEach(d => { if (/\/_[^/]*$/.test(d.name || "")) return; const v = depuisDoc(d); if (v) res.push(v); });
       page = r.nextPageToken || "";
     } while (page);
     return res;
@@ -1537,7 +1554,20 @@ const Synchro = (() => {
     setInterval(envoyer, 60000);
     setTimeout(envoyer, 1500);
   }
-  return { mode: "creation", cleFile: CLE_FILE, statut, connecter, deconnecter, ajouter, envoyer, toutLire, demarrer, conf,
+  // Documents « réglages » (nom commençant par _), ignorés par le Bilan : ex. la liste des articles.
+  async function lireReglage(id) {
+    const c = conf(), t = await obtenirJeton();
+    try { const d = await appel(U.docs(c.projectId) + "/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + t } });
+          return JSON.parse(d.fields.json.stringValue); }
+    catch (e) { if (e.status === 404) return null; throw e; }
+  }
+  async function ecrireReglage(id, obj) {
+    const c = conf(), t = await obtenirJeton();
+    await appel(U.docs(c.projectId) + "/" + encodeURIComponent(id), { method: "PATCH",
+      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: { json: { stringValue: JSON.stringify(obj) }, maj: { timestampValue: new Date().toISOString() } } }) });
+  }
+  return { mode: "creation", cleFile: CLE_FILE, statut, lireReglage, ecrireReglage, connecter, deconnecter, ajouter, envoyer, toutLire, demarrer, conf,
            surChangement: f => ecouteurs.push(f) };
 })();
 
@@ -1599,10 +1629,48 @@ function initSynchroUI(apresConnexion) {
   majSynchroUI();
 }
 
+// ----- Copie en ligne des articles et des prix -----
+// À chaque modification (onglet Articles), la liste est aussi gardée en ligne. Au démarrage, si la copie
+// en ligne est plus récente (autre tablette, appareil effacé…), elle remplace celle de l'appareil.
+const ArticlesEnLigne = (() => {
+  const ID = "_articles_caisse", CLE_A_ENVOYER = "vf_articles_a_envoyer";
+  let enCours = false;
+  const majLocale = () => localStorage.getItem(CLE_ART_MAJ) || "1970-01-01T00:00:00.000Z";
+  function envoyer() {
+    localStorage.setItem(CLE_A_ENVOYER, "1");
+    return synchroniser();
+  }
+  async function synchroniser() {
+    const c = Synchro.conf();
+    if (enCours || !c || !c.refreshToken || !navigator.onLine) return;
+    enCours = true;
+    try {
+      const enLigne = await Synchro.lireReglage(ID);
+      if (enLigne && Array.isArray(enLigne.articles) && enLigne.maj > majLocale()) {
+        migrerArticles(enLigne.articles);
+        articles = enLigne.articles;
+        localStorage.setItem(CLE, JSON.stringify(articles));
+        localStorage.setItem(CLE_ART_MAJ, enLigne.maj);
+        localStorage.removeItem(CLE_A_ENVOYER);
+        afficher(); afficherCaisse();
+      } else if (!enLigne || localStorage.getItem(CLE_A_ENVOYER) || enLigne.maj < majLocale()) {
+        await Synchro.ecrireReglage(ID, { maj: majLocale(), articles: JSON.parse(localStorage.getItem(CLE) || "[]") });
+        localStorage.removeItem(CLE_A_ENVOYER);
+      }
+    } catch (e) { console.warn("Articles en ligne", e); }
+    finally { enCours = false; }
+  }
+  window.addEventListener("online", synchroniser);
+  setInterval(synchroniser, 5 * 60000);
+  setTimeout(synchroniser, 2000);
+  return (window.vfArticlesEnLigne = { envoyer, synchroniser });
+})();
+
 Synchro.mode = "creation";
 Synchro.demarrer(CLE_VENTES);
 initSynchroUI(() => {
   // Première connexion : on envoie aussi toutes les ventes déjà enregistrées sur l'appareil.
+  ArticlesEnLigne.synchroniser();
   const ids = lire(CLE_VENTES, []).map(v => v.id);
   if (ids.length) { Synchro.ajouter(ids); toast(ids.length > 1 ? `☁️ Envoi des ${ids.length} ventes déjà enregistrées…` : "☁️ Envoi de la vente déjà enregistrée…"); }
 });
