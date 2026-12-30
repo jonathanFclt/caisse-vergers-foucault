@@ -154,7 +154,7 @@ function majEtat() {
   e.textContent = erreur ? "⚠ " + erreur + (derniereMaj ? " · dernière lecture " + derniereMaj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "")
     : derniereMaj ? "● à jour " + derniereMaj.toLocaleTimeString("fr-FR") : "";
 }
-function nomTicket(t) { return t.anniv ? `🎂 ${t.anniv}` : (t.nom ? t.nom : `Client n°${t.numero}`); }
+function nomTicket(t) { return t.nom ? t.nom : t.anniv ? `🎂 ${t.anniv}` : `Client n°${t.numero}`; }
 function dessiner(obj) {
   const tickets = [...(obj.tickets || [])].sort((a, b) => String(a.misDeCoteLe || "").localeCompare(String(b.misDeCoteLe || "")));
   $("sousTitre").textContent = tickets.length ? `· ${tickets.length} client${tickets.length > 1 ? "s" : ""}` : "";
@@ -173,7 +173,7 @@ function dessiner(obj) {
     const nouveau = dejaVus && !dejaVus.has(id);
     return `<article class="ticket${nouveau ? " nouveau" : ""}">
       <div class="t-tete"><span class="t-nom">${esc(nomTicket(t))}</span><span class="t-total">${euro(total)}</span></div>
-      <div class="t-info">${t.nom && t.anniv ? esc(t.nom) + " · " : ""}Mis de côté à ${heure} · ${L.length} article${L.length > 1 ? "s" : ""}</div>
+      <div class="t-info">${t.nom && t.anniv ? "🎂 " + esc(t.anniv) + " · " : ""}Mis de côté à ${heure} · ${L.length} article${L.length > 1 ? "s" : ""}</div>
       ${hv && v ? '<div class="deux">⚠️ 2 comptes (Vincent Foucault et Cocteaux), à régler séparément</div>' : ""}
       ${(t.dejaRegle || []).map(r => `<div class="t-regle">✓ ${r.partie === "vins" ? "Vins" : "Fruits"} déjà réglés (${euro(r.montant)})</div>`).join("")}
       ${hv ? compte("fruits", "🍎 Fruits Verger Foucault<small>Compte Vincent Foucault</small>", L.filter(l => !estVin(l)), sommeFruits(L), sommeFruits(L) !== brutF ? `<div class="c-note">arrondi, au lieu de ${euro(brutF)}</div>` : "") : ""}

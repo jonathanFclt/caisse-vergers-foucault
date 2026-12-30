@@ -825,7 +825,7 @@ function afficherBilan() {
       const quand = new Date(v.regleLe).toLocaleString("fr-FR", filtre.p === "jour" || filtre.p === "date"
         ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       return `<tr class="${v.annulee ? "annulee" : ""}"><td>${quand}</td><td><span class="badge-lieu">${esc(v.lieu)}</span></td>
-        <td>${v.anniv ? "🎂 " + esc(v.anniv) : "—"}</td><td>${partie}</td>
+        <td>${v.nom ? esc(v.nom) : v.anniv ? "🎂 " + esc(v.anniv) : "—"}</td><td>${partie}</td>
         <td class="art">${v.lignes.map(l => esc(l.nom) + " ×" + (l.mode === "kg" ? l.quantite.toLocaleString("fr-FR") + " kg" : l.quantite)).join(", ")}</td>
         <td class="n"><b>${euro(v.total)}</b></td><td>${esc(parts)}</td>
         <td class="n"><button class="${v.annulee ? "btn-secondaire" : "btn-danger"} mini" data-id="${esc(v.id)}">${v.annulee ? "Rétablir" : "Annuler"}</button></td></tr>`;
@@ -865,14 +865,14 @@ $("btnExport").onclick = () => {
   const V = ventesFiltrees(false);
   if (!V.length) { toast("Aucune vente à exporter sur cette période"); return; }
   const n = x => String(x).replace(".", ",");
-  const lignes = [["Date", "Heure", "Lieu", "Client (anniversaire)", "Partie", "Catégorie", "Article", "Quantité", "Unité",
+  const lignes = [["Date", "Heure", "Lieu", "Client", "Partie", "Catégorie", "Article", "Quantité", "Unité",
                    "Prix unitaire (€)", "Total (€)", "Mode de paiement"]];
   for (const v of V) {
     const d = new Date(v.regleLe);
     for (const l of v.lignes) {
       const pay = (v.paiements || []).find(p => p.partie === partieDe(l));
       lignes.push([v.date.split("-").reverse().join("/"), d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-        v.lieu, v.anniv || "", estVin(l) ? "Vins" : "Fruits Verger Foucault", l.categorie, l.nom, n(l.quantite), l.mode === "kg" ? "kg" : "unité",
+        v.lieu, v.nom || v.anniv || "", estVin(l) ? "Vins" : "Fruits Verger Foucault", l.categorie, l.nom, n(l.quantite), l.mode === "kg" ? "kg" : "unité",
         n(l.prix.toFixed(2)), n(l.total.toFixed(2)), pay ? pay.mode : ""]);
     }
   }

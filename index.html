@@ -237,6 +237,7 @@
   .attente-vide { color: var(--gris); text-align: center; padding: 40px; }
   .doublon { border-top-color: var(--rouge); }
   .fenetre.anniv-f { max-width: 420px; }
+  .fenetre input.champ-prenom { width: 100%; font-size: 34px; font-weight: 700; padding: 10px 14px; border: 2px solid var(--vert); border-radius: 10px; text-align: center; }
   .anniv-affiche { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 48px; font-weight: 800;
                    font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
   .anniv-affiche .case-a { min-width: 90px; text-align: center; border-bottom: 4px solid var(--bord); padding: 0 6px; }
@@ -603,16 +604,9 @@
 <div class="voile" id="voileAnniv">
   <div class="fenetre anniv-f" role="dialog" aria-modal="true">
     <h2>📌 Mettre de côté</h2>
-    <p class="note" style="margin:0">Date d'anniversaire du client (jour et mois) :</p>
-    <div class="anniv-affiche"><span class="case-a" id="annivJ">__</span>/<span class="case-a" id="annivM">__</span></div>
-    <div class="anniv-legende"><span>jour</span><span>mois</span></div>
+    <p class="note" style="margin:0 0 8px">Prénom du client :</p>
+    <input id="annivNom" class="champ-prenom" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="30" placeholder="ex. Martine">
     <div class="erreur" id="annivErreur"></div>
-    <div class="anniv-pave" id="annivPave">
-      <button data-a="1">1</button><button data-a="2">2</button><button data-a="3">3</button>
-      <button data-a="4">4</button><button data-a="5">5</button><button data-a="6">6</button>
-      <button data-a="7">7</button><button data-a="8">8</button><button data-a="9">9</button>
-      <button data-a="C" style="color:var(--rouge)">C</button><button data-a="0">0</button><button data-a="⌫">⌫</button>
-    </div>
     <div class="actions">
       <button class="btn-secondaire" id="annivAnnuler">Annuler</button>
       <span class="espace"></span>
@@ -933,9 +927,7 @@ $("pave").addEventListener("click", e => { const t = e.target.closest("button")?
 // Clavier de l'ordinateur : chiffres, virgule ou point, Retour arrière, Échap.
 document.addEventListener("keydown", e => {
   if ($("voileAnniv").classList.contains("ouvert")) {
-    if (/^[0-9]$/.test(e.key)) toucherAnniv(e.key);
-    else if (e.key === "Backspace") toucherAnniv("⌫");
-    else if (e.key === "Enter") $("annivValider").click();
+    if (e.key === "Enter") $("annivValider").click();
     else if (e.key === "Escape") fermerAnniv();
     else return;
     e.preventDefault(); return;
@@ -1061,11 +1053,11 @@ function nouveauTicket() {
 }
 if (!meta) { meta = { id: nouvelId(), numero: prochainNumero(), nom: "", creeLe: new Date().toISOString() }; ecrire(CLE_META, meta); }
 
-// Un ticket mis de côté est repéré par la date d'anniversaire du client (JJ/MM).
-const nomTicket = t => t.anniv ? `🎂 ${t.anniv}${t.nom ? " · " + t.nom : ""}` : (t.nom ? t.nom : `Client n°${t.numero}`);
+// Un ticket mis de côté est repéré par le prénom du client (anciens tickets : date d'anniversaire).
+const nomTicket = t => t.nom ? t.nom : t.anniv ? `🎂 ${t.anniv}` : `Client n°${t.numero}`;
 
 function afficherEntete() {
-  $("ticketNum").textContent = meta.anniv ? `🎂 ${meta.anniv}` : `Ticket n°${meta.numero}`;
+  $("ticketNum").textContent = meta.nom || (meta.anniv ? `🎂 ${meta.anniv}` : `Ticket n°${meta.numero}`);
   if (document.activeElement !== $("champClient")) $("champClient").value = meta.nom || "";
   const vide = !ticket.length;
   $("btnEncaisser").disabled = vide;
@@ -1075,62 +1067,30 @@ function afficherEntete() {
 }
 $("champClient").addEventListener("input", e => { meta.nom = e.target.value.trim(); ecrire(CLE_META, meta); afficherEntete(); });
 
-// ----- Fenêtre « date d'anniversaire » -----
-let anniv = { j: "", m: "", champ: "j", apres: null, confirmerDoublon: "" };
+// ----- Fenêtre « prénom du client » (obligatoire pour mettre de côté) -----
+let anniv = { apres: null, confirmerDoublon: "" };
 function ouvrirAnniv(apres) {
-  const pre = meta.anniv ? meta.anniv.split("/") : ["", ""];   // ticket déjà repéré : on reprend sa date
-  anniv = { j: pre[0], m: pre[1], champ: pre[0] ? "m" : "j", apres, confirmerDoublon: "" };
-  if (pre[0]) anniv.champ = "j";
+  anniv = { apres, confirmerDoublon: "" };
+  $("annivNom").value = meta.nom || "";
   $("annivErreur").textContent = "";
-  dessinerAnniv();
   $("voileAnniv").classList.add("ouvert");
+  setTimeout(() => { $("annivNom").focus(); $("annivNom").select(); }, 50);
 }
-function fermerAnniv() { $("voileAnniv").classList.remove("ouvert"); }
-function dessinerAnniv() {
-  $("annivJ").textContent = anniv.j.padEnd(2, "_");
-  $("annivM").textContent = anniv.m.padEnd(2, "_");
-  $("annivJ").classList.toggle("active", anniv.champ === "j");
-  $("annivM").classList.toggle("active", anniv.champ === "m");
-}
-function toucherAnniv(t) {
-  $("annivErreur").textContent = ""; anniv.confirmerDoublon = "";
-  if (t === "C") { anniv.j = ""; anniv.m = ""; anniv.champ = "j"; }
-  else if (t === "⌫") {
-    if (anniv.champ === "m" && anniv.m) anniv.m = anniv.m.slice(0, -1);
-    else if (anniv.champ === "m") { anniv.champ = "j"; anniv.j = anniv.j.slice(0, -1); }
-    else anniv.j = anniv.j.slice(0, -1);
-  } else {
-    if (anniv.champ === "j") {
-      if (anniv.j.length >= 2) anniv.j = "";
-      anniv.j += t;
-      // passe au mois après 2 chiffres, ou dès qu'un seul chiffre suffit (4 à 9)
-      if (anniv.j.length === 2 || Number(anniv.j) > 3) { anniv.j = anniv.j.padStart(2, "0"); anniv.champ = "m"; }
-    } else {
-      if (anniv.m.length >= 2) anniv.m = "";
-      anniv.m += t;
-      if (anniv.m.length === 1 && Number(anniv.m) > 1) anniv.m = anniv.m.padStart(2, "0");
-    }
-  }
-  dessinerAnniv();
-}
-$("annivJ").onclick = () => { anniv.champ = "j"; anniv.j = ""; dessinerAnniv(); };
-$("annivM").onclick = () => { anniv.champ = "m"; anniv.m = ""; dessinerAnniv(); };
-$("annivPave").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.a; if (t) toucherAnniv(t); });
+function fermerAnniv() { $("voileAnniv").classList.remove("ouvert"); $("annivNom").blur(); }
+$("annivNom").addEventListener("input", () => { $("annivErreur").textContent = ""; anniv.confirmerDoublon = ""; });
 $("annivAnnuler").onclick = fermerAnniv;
 $("voileAnniv").onclick = e => { if (e.target.id === "voileAnniv") fermerAnniv(); };
 $("annivValider").onclick = () => {
-  const j = Number(anniv.j), m = Number(anniv.m);
-  const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
-  if (!anniv.j || !anniv.m || !(m >= 1 && m <= 12) || !(j >= 1 && j <= max)) {
-    $("annivErreur").textContent = "Date incomplète ou impossible (ex. 07/03 pour le 7 mars)."; return;
-  }
-  const code = `${String(j).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
-  if (attente.some(t => t.anniv === code && t.id !== meta.id) && anniv.confirmerDoublon !== code) {
-    anniv.confirmerDoublon = code;
-    $("annivErreur").textContent = `Un ticket 🎂 ${code} est déjà en attente. Touchez encore « Mettre de côté » pour confirmer.`;
+  let code = $("annivNom").value.trim().replace(/\s+/g, " ");
+  if (!code) { $("annivErreur").textContent = "Indique le prénom du client."; $("annivNom").focus(); return; }
+  code = code.charAt(0).toLocaleUpperCase("fr-FR") + code.slice(1);
+  const cle = code.toLocaleLowerCase("fr-FR");
+  if (attente.some(t => (t.nom || "").toLocaleLowerCase("fr-FR") === cle && t.id !== meta.id) && anniv.confirmerDoublon !== cle) {
+    anniv.confirmerDoublon = cle;
+    $("annivErreur").textContent = `Un ticket « ${code} » est déjà en attente. Ajoute l'initiale du nom (ex. ${code} B.) ou touche encore « Mettre de côté » pour confirmer.`;
     return;
   }
-  meta.anniv = code; ecrire(CLE_META, meta);
+  meta.nom = code; meta.anniv = null; ecrire(CLE_META, meta);
   fermerAnniv();
   const suite = anniv.apres; anniv.apres = null;
   mettreDeCote();
@@ -1171,10 +1131,11 @@ function dessinerListe() {
   const z = $("grilleAttente"); z.innerHTML = "";
   if (!attente.length) { z.innerHTML = '<div class="attente-vide">Aucun ticket en attente.</div>'; return; }
   const compte = {};
-  attente.forEach(t => { if (t.anniv) compte[t.anniv] = (compte[t.anniv] || 0) + 1; });
+  const cleT = t => t.nom ? "n:" + t.nom.toLocaleLowerCase("fr-FR") : t.anniv ? "a:" + t.anniv : "";
+  attente.forEach(t => { const k = cleT(t); if (k) compte[k] = (compte[k] || 0) + 1; });
   for (const t of attente) {
     const c = document.createElement("div");
-    c.className = "carte-attente" + (t.anniv && compte[t.anniv] > 1 ? " doublon" : "");
+    c.className = "carte-attente" + (cleT(t) && compte[cleT(t)] > 1 ? " doublon" : "");
     const hv = t.lignes.some(l => !estVin(l)) ? sommeFruits(t.lignes) : 0, v = sommeVins(t.lignes);
     const heure = new Date(t.misDeCoteLe || t.creeLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     c.innerHTML = `<div class="ca-tete"><span class="anniv"></span><span class="ca-total">${euro(totalTicket(t.lignes))}</span></div>
@@ -1184,8 +1145,8 @@ function dessinerListe() {
       ${(t.dejaRegle || []).map(r => `<div class="ca-info" style="color:var(--vert);font-weight:700">✓ ${r.partie === "vins" ? "Vins" : "Fruits Verger Foucault"} déjà réglés (${euro(r.montant)}, ${r.mode.toLowerCase()})</div>`).join("")}
       <ul></ul>
       <div class="ca-actions"><button class="btn-encaisser">💶 Encaisser</button><button class="btn-secondaire">▶ Reprendre</button><button class="btn-danger">Supprimer</button></div>`;
-    c.querySelector(".anniv").textContent = t.anniv ? `🎂 ${t.anniv}` : `Client n°${t.numero}`;
-    c.querySelector(".ca-nom").textContent = t.nom || "";
+    c.querySelector(".anniv").textContent = nomTicket(t);
+    c.querySelector(".ca-nom").textContent = t.nom && t.anniv ? "🎂 " + t.anniv : "";
     const ul = c.querySelector("ul");
     for (const l of t.lignes) {
       const li = document.createElement("li");
@@ -1330,7 +1291,7 @@ function validerPartie(p) {
   const reste = source.filter(l => !L.includes(l));
   const ventes = lire(CLE_VENTES, []);
   ventes.push({
-    id: `${M.id}-${p.cle}`, ticketId: M.id, partie: p.cle, numero: M.numero, anniv: M.anniv || null, creeLe: M.creeLe,
+    id: `${M.id}-${p.cle}`, ticketId: M.id, partie: p.cle, numero: M.numero, anniv: M.anniv || null, nom: M.nom || null, creeLe: M.creeLe,
     regleLe: new Date().toISOString(), date: aujourdhui(), lieu,
     lignes: L,
     totalHorsVins: p.cle === "horsVins" ? sommeFruits(L) : 0, totalVins: p.cle === "vins" ? sommeVins(L) : 0,
@@ -1359,7 +1320,7 @@ function validerPartie(p) {
   }
   enc.parties = enc.parties.filter(x => x !== p);
   const lib = p.cle === "vins" ? "Vins réglés" : "Fruits Verger Foucault réglés";
-  toast(`✓ ${M.anniv ? "🎂 " + M.anniv + " · " : ""}${lib} · ${euro(p.montant)}`);
+  toast(`✓ ${M.nom || M.anniv ? nomTicket(M) + " · " : ""}${lib} · ${euro(p.montant)}`);
   if (!enc.parties.length) { $("voileEnc").classList.remove("ouvert"); enc = null; }
   else { $("encErreur").textContent = ""; dessinerEncaissement(); }
   return true;
