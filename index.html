@@ -1162,11 +1162,23 @@ function dessinerListe() {
     let confirmer = false;
     bS.onclick = () => {
       if (!confirmer) { confirmer = true; bS.textContent = "Confirmer la suppression ?"; setTimeout(() => { confirmer = false; bS.textContent = "🗑 Supprimer le ticket"; }, 3000); return; }
-      // Trace du ticket supprimé dans la base en ligne (ignorée par les statistiques du Bilan),
-      // puis retrait de la tablette et de l'écran des clients (liste « _attente » republiée).
-      SuppressionsEnLigne.ajouter({ ...t, supprimeLe: new Date().toISOString(), lieu });
+      // Choix de Jonathan : un ticket supprimé compte comme une vente (mode de paiement « Non précisé »).
+      // Il part dans la base en ligne (donc dans le Bilan), puis disparaît de la tablette et de l'écran des clients.
+      const ventes = lire(CLE_VENTES, []), maintenant = new Date().toISOString(), ids = [];
+      for (const cle of ["horsVins", "vins"]) {
+        const L = t.lignes.filter(l => (cle === "vins") === estVin(l));
+        if (!L.length) continue;
+        const montant = cle === "vins" ? sommeVins(L) : sommeFruits(L);
+        ventes.push({ id: `${t.id}-${cle}`, ticketId: t.id, partie: cle, numero: t.numero, anniv: t.anniv || null, nom: t.nom || null,
+          creeLe: t.creeLe, regleLe: maintenant, date: aujourdhui(), lieu, lignes: L, viaSuppression: true,
+          totalHorsVins: cle === "horsVins" ? montant : 0, totalVins: cle === "vins" ? montant : 0, total: montant,
+          paiements: [{ partie: cle, mode: "Non précisé", montant, recu: null, detailRecu: null, rendu: null }] });
+        ids.push(`${t.id}-${cle}`);
+      }
+      ecrire(CLE_VENTES, ventes);
+      if (ids.length) Synchro.ajouter(ids);
       attente = attente.filter(x => x.id !== t.id); ecrire(CLE_ATTENTE, attente);
-      toast(`🗑 Ticket ${nomTicket(t)} supprimé`);
+      toast(`🗑 Ticket ${nomTicket(t)} supprimé et compté dans les ventes (${euro(totalTicket(t.lignes))})`);
       dessinerListe(); afficherEntete();
     };
     z.append(c);
@@ -1632,31 +1644,6 @@ const ArticlesEnLigne = (() => {
   setInterval(synchroniser, 5 * 60000);
   setTimeout(synchroniser, 2000);
   return (window.vfArticlesEnLigne = { envoyer, synchroniser });
-})();
-
-// ----- Tickets en attente supprimés : gardés en ligne pour trace (documents « _supprime_… ») -----
-const SuppressionsEnLigne = (() => {
-  const CLE_FILE_S = "vf_suppressions_a_envoyer";
-  const file = () => lire(CLE_FILE_S, []);
-  let enCours = false;
-  function ajouter(t) { ecrire(CLE_FILE_S, [...file(), t]); envoyer(); }
-  async function envoyer() {
-    const c = Synchro.conf();
-    if (enCours || !file().length || !c || !c.refreshToken || !navigator.onLine) return;
-    enCours = true;
-    try {
-      while (file().length) {
-        const t = file()[0];
-        await Synchro.ecrireReglage("_supprime_" + t.id, t);
-        ecrire(CLE_FILE_S, file().slice(1));
-      }
-    } catch (e) { console.warn("Suppression en ligne", e); }
-    finally { enCours = false; }
-  }
-  window.addEventListener("online", envoyer);
-  setInterval(envoyer, 30000);
-  setTimeout(envoyer, 2500);
-  return { ajouter, envoyer };
 })();
 
 // ----- Tickets en attente visibles sur un 2e écran (page ecran.html, lecture seule) -----
