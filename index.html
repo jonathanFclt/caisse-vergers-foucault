@@ -1041,7 +1041,7 @@ const CLE_ATTENTE = "vf_tickets_attente_v1";
 const CLE_VENTES = "vf_ventes_v1";         // tickets réglés (pour le bilan)
 const CLE_COMPTEUR = "vf_compteur_v1";      // numérotation des tickets, remise à 1 chaque jour
 const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (e) { return defaut; } };
-const ecrire = (cle, v) => localStorage.setItem(cle, JSON.stringify(v));
+const ecrire = (cle, v) => { localStorage.setItem(cle, JSON.stringify(v)); if (cle === CLE_ATTENTE && window.vfAttenteEnLigne) window.vfAttenteEnLigne.publier(); };
 const aujourdhui = () => new Date().toLocaleDateString("fr-CA");  // AAAA-MM-JJ
 const somme = ls => arrondi(ls.reduce((s, l) => s + l.total, 0));
 
@@ -1666,11 +1666,30 @@ const ArticlesEnLigne = (() => {
   return (window.vfArticlesEnLigne = { envoyer, synchroniser });
 })();
 
+// ----- Tickets en attente visibles sur un 2e écran (page ecran.html, lecture seule) -----
+const AttenteEnLigne = (() => {
+  const ID = "_attente", CLE_A_ENVOYER = "vf_attente_a_envoyer";
+  let minuteur = null, enCours = false;
+  function publier() { localStorage.setItem(CLE_A_ENVOYER, "1"); clearTimeout(minuteur); minuteur = setTimeout(envoyer, 400); }
+  async function envoyer() {
+    const c = Synchro.conf();
+    if (!localStorage.getItem(CLE_A_ENVOYER) || enCours || !c || !c.refreshToken || !navigator.onLine) return;
+    enCours = true; localStorage.removeItem(CLE_A_ENVOYER);
+    try { await Synchro.ecrireReglage(ID, { maj: new Date().toISOString(), tickets: lire(CLE_ATTENTE, []) }); }
+    catch (e) { localStorage.setItem(CLE_A_ENVOYER, "1"); console.warn("Attente en ligne", e); }
+    finally { enCours = false; }
+  }
+  window.addEventListener("online", envoyer);
+  setInterval(envoyer, 20000);
+  return (window.vfAttenteEnLigne = { publier, envoyer });
+})();
+
 Synchro.mode = "creation";
 Synchro.demarrer(CLE_VENTES);
 initSynchroUI(() => {
   // Première connexion : on envoie aussi toutes les ventes déjà enregistrées sur l'appareil.
   ArticlesEnLigne.synchroniser();
+  AttenteEnLigne.publier();
   const ids = lire(CLE_VENTES, []).map(v => v.id);
   if (ids.length) { Synchro.ajouter(ids); toast(ids.length > 1 ? `☁️ Envoi des ${ids.length} ventes déjà enregistrées…` : "☁️ Envoi de la vente déjà enregistrée…"); }
 });

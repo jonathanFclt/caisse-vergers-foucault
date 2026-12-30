@@ -1,7 +1,7 @@
 // Fait fonctionner la caisse sans internet : les fichiers sont gardés sur l'appareil.
 // Changer VERSION à chaque mise à jour de l'application.
-const VERSION = "caisse-v23";
-const FICHIERS = ["./", "index.html", "bilan.html", "manifest.webmanifest", "manifest-bilan.webmanifest", "icone-192.png", "icone-512.png", "icone-maskable-512.png"];
+const VERSION = "caisse-v24";
+const FICHIERS = ["./", "index.html", "bilan.html", "manifest.webmanifest", "manifest-bilan.webmanifest", "ecran.html", "manifest-ecran.webmanifest", "icone-192.png", "icone-512.png", "icone-maskable-512.png"];
 const VIDEO = "video-fond.mp4";
 const CACHE_VIDEO = "caisse-video-v1";   // gardé d'une version à l'autre (la vidéo change rarement)
 self.addEventListener("install", e => {

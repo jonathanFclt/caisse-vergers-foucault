@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3f6b2a">
+<link rel="manifest" href="manifest-ecran.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<title>Tickets en attente – Les Vergers Foucault</title>
+<script>try { if (localStorage.getItem("vf_theme") === "sombre") document.documentElement.classList.add("sombre"); } catch (e) {}</script>
+<style>
+  :root { --vert:#3f6b2a; --vert-clair:#e8f0e1; --fond:#f7f5ef; --texte:#222; --gris:#6b6b6b; --bord:#d9d4c7; --rouge:#b3261e; --blanc:#fff; --vin:#7d3c98; color-scheme: light; }
+  :root.sombre { --vert:#5a9a3c; --vert-clair:#24361b; --fond:#16181a; --texte:#ececec; --gris:#a5a5a5; --bord:#3a3d40; --rouge:#ef6b62; --blanc:#23262a; --vin:#c08ad6; color-scheme: dark; }
+  :root.sombre header { background:#2b4a1d; }
+  [hidden] { display:none !important; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); font-size:18px; }
+  header { background:var(--vert); color:#fff; padding:8px 16px; display:flex; align-items:center; gap:14px; }
+  header h1 { margin:0; font-size:22px; display:flex; align-items:center; gap:10px; flex:1; }
+  header h1 .logo { width:38px; height:38px; flex:none; }
+  header h1 small { font-weight:400; opacity:.85; font-size:17px; }
+  .etat { font-size:15px; opacity:.9; white-space:nowrap; }
+  .etat.alerte { background:#fff3; padding:4px 10px; border-radius:20px; }
+  button { font:inherit; border:0; border-radius:10px; padding:10px 16px; cursor:pointer; }
+  .btn-h { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); min-height:44px; }
+  main { padding:18px; }
+  .grille { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; align-items:start; }
+  .ticket { background:var(--blanc); border:1px solid var(--bord); border-top:6px solid var(--vert); border-radius:14px; padding:14px 16px; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+  .ticket.nouveau { animation:arrive 1.2s ease-out; }
+  @keyframes arrive { from { transform:scale(.96); box-shadow:0 0 0 6px color-mix(in srgb,var(--vert) 50%,transparent); } }
+  .t-tete { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .t-nom { font-size:30px; font-weight:800; }
+  .t-total { font-size:30px; font-weight:800; color:var(--vert); white-space:nowrap; }
+  .t-info { color:var(--gris); font-size:15px; margin:2px 0 8px; }
+  .t-st { display:flex; gap:14px; flex-wrap:wrap; font-size:16px; font-weight:600; margin-bottom:6px; }
+  .t-st .vin { color:var(--vin); }
+  .t-regle { color:var(--vert); font-weight:700; font-size:15px; }
+  ul { list-style:none; margin:8px 0 0; padding:0; border-top:1px dashed var(--bord); }
+  li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px dashed var(--bord); font-size:17px; }
+  li .q { color:var(--gris); font-size:15px; }
+  li.vin .n::before { content:"🍷 "; }
+  .vide { text-align:center; color:var(--gris); font-size:24px; padding:80px 20px; }
+  .connexion { max-width:520px; margin:30px auto; background:var(--blanc); border:1px solid var(--bord); border-radius:14px; padding:20px; }
+  .connexion h2 { margin-top:0; }
+  .connexion label { display:block; font-size:15px; color:var(--gris); margin:10px 0 4px; }
+  .connexion input { width:100%; font:inherit; padding:10px; border:1px solid var(--bord); border-radius:8px; background:var(--blanc); color:var(--texte); }
+  .btn-principal { background:var(--vert); color:#fff; font-weight:600; margin-top:14px; width:100%; }
+  .erreur { color:var(--rouge); min-height:1.2em; margin-top:8px; font-size:15px; }
+  .pied { margin-top:24px; text-align:center; }
+  .lien { background:none; color:var(--gris); text-decoration:underline; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo" aria-hidden="true">
+  <defs>
+    <radialGradient id="vfChair" cx="42%" cy="48%" r="62%">
+      <stop offset="0" stop-color="#ffe14d"/>
+      <stop offset="0.45" stop-color="#f7b500"/>
+      <stop offset="0.8" stop-color="#e2431f"/>
+      <stop offset="1" stop-color="#b3161b"/>
+    </radialGradient>
+    <linearGradient id="vfFeuille" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6fbf3b"/>
+      <stop offset="1" stop-color="#2f6b1f"/>
+    </linearGradient>
+  </defs>
+  <path d="M100 58 C80 42 30 40 22 92 C14 142 52 190 80 188 C91 187 95 181 100 181 C105 181 109 187 120 188 C148 190 186 142 178 92 C170 40 120 42 100 58 Z"
+        fill="url(#vfChair)" stroke="#8c1014" stroke-width="4"/>
+  <path d="M98 60 C97 44 99 30 106 16" fill="none" stroke="#5b3a1e" stroke-width="8" stroke-linecap="round"/>
+  <path d="M108 32 C122 6 160 6 172 14 C160 40 128 46 108 32 Z" fill="url(#vfFeuille)" stroke="#24521a" stroke-width="3"/>
+  <path d="M112 30 C130 22 150 16 166 15" fill="none" stroke="#bfe39a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  <ellipse cx="58" cy="84" rx="14" ry="24" fill="#fff" opacity=".35" transform="rotate(-25 58 84)"/>
+</svg> Tickets en attente <small id="sousTitre"></small></h1>
+  <span class="etat" id="etat"></span>
+  <button class="btn-h" id="btnEcran" title="Plein écran">⛶</button>
+  <button class="btn-h" id="btnTheme" title="Mode sombre"></button>
+</header>
+<main>
+  <section class="connexion" id="connexion" hidden>
+    <h2>☁️ Relier cet écran au compte</h2>
+    <p>Mêmes informations que dans les Réglages de la caisse. À faire une seule fois sur ce PC. Le mot de passe n'est pas gardé.</p>
+    <label>Clé API (apiKey)</label><input id="cApiKey" autocomplete="off">
+    <label>Identifiant du projet</label><input id="cProjet" value="vergers-foucault" autocomplete="off">
+    <label>E-mail du compte</label><input id="cEmail" type="email" autocomplete="username">
+    <label>Mot de passe</label><input id="cMdp" type="password" autocomplete="current-password">
+    <button class="btn-principal" id="cConnecter">☁️ Se connecter</button>
+    <div class="erreur" id="cErreur"></div>
+  </section>
+  <section id="vueTickets" hidden>
+    <div class="grille" id="grille"></div>
+    <div class="pied"><button class="lien" id="btnDeco">Déconnecter cet écran</button></div>
+  </section>
+</main>
+<script>
+// Écran en LECTURE SEULE : affiche les tickets mis de côté sur la caisse (tablette).
+// La caisse publie la liste en ligne (document « _attente » de la base) ; cet écran la relit toutes les 4 secondes.
+const $ = id => document.getElementById(id);
+const CLE_CONF = "vfse_conf_v1", CLE_CACHE = "vfse_attente_v1";
+const B = window.VF_SYNC_BASE;
+const U = {
+  auth: k => (B ? B + "/auth" : "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword") + "?key=" + encodeURIComponent(k),
+  jeton: k => (B ? B + "/token" : "https://securetoken.googleapis.com/v1/token") + "?key=" + encodeURIComponent(k),
+  doc: (p, id) => (B ? B + "/fs" : "https://firestore.googleapis.com/v1") + `/projects/${encodeURIComponent(p)}/databases/(default)/documents/ventes/` + encodeURIComponent(id),
+};
+const euro = n => (Number(n) || 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const estVin = l => /^vin/i.test(l.categorie || "");
+const arrondi = n => Math.round(n * 100) / 100;
+const arrondiFruits = n => Math.floor(Math.round(n * 100) / 10) / 10;
+const sommeFruits = ls => arrondiFruits(ls.filter(l => !estVin(l)).reduce((s, l) => s + l.total, 0));
+const sommeVins = ls => arrondi(ls.filter(estVin).reduce((s, l) => s + l.total, 0));
+const conf = () => { try { return JSON.parse(localStorage.getItem(CLE_CONF)); } catch (e) { return null; } };
+let jeton = null, expire = 0, dejaVus = null, derniereMaj = null, erreur = "";
+
+async function appel(url, opt) {
+  const r = await fetch(url, opt); let c = null; try { c = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((c && c.error && (c.error.message || c.error.status)) || ("HTTP " + r.status)); e.status = r.status; throw e; }
+  return c;
+}
+async function obtenirJeton() {
+  const c = conf(); if (jeton && Date.now() < expire) return jeton;
+  const r = await appel(U.jeton(c.apiKey), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(c.refreshToken) });
+  jeton = r.id_token; expire = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 120000;
+  return jeton;
+}
+async function lire() {
+  const c = conf(); if (!c) return;
+  if (!navigator.onLine) { erreur = "Pas d'internet"; majEtat(); return; }
+  try {
+    const t = await obtenirJeton();
+    let d = null;
+    try { d = await appel(U.doc(c.projectId, "_attente"), { headers: { Authorization: "Bearer " + t } }); }
+    catch (e) { if (e.status !== 404) throw e; }
+    const obj = d ? JSON.parse(d.fields.json.stringValue) : { maj: null, tickets: [] };
+    localStorage.setItem(CLE_CACHE, JSON.stringify(obj));
+    erreur = ""; derniereMaj = new Date(); dessiner(obj);
+  } catch (e) {
+    erreur = e.status === 403 ? "Accès refusé" : /TOKEN/.test(e.message) ? "Connexion expirée" : "Lecture impossible";
+    if (/TOKEN/.test(e.message)) { localStorage.removeItem(CLE_CONF); montrer(); }
+  }
+  majEtat();
+}
+function majEtat() {
+  const e = $("etat");
+  e.className = "etat" + (erreur ? " alerte" : "");
+  e.textContent = erreur ? "⚠ " + erreur + (derniereMaj ? " · dernière lecture " + derniereMaj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "")
+    : derniereMaj ? "● à jour " + derniereMaj.toLocaleTimeString("fr-FR") : "";
+}
+function nomTicket(t) { return t.anniv ? `🎂 ${t.anniv}` : (t.nom ? t.nom : `Client n°${t.numero}`); }
+function dessiner(obj) {
+  const tickets = [...(obj.tickets || [])].sort((a, b) => String(a.misDeCoteLe || "").localeCompare(String(b.misDeCoteLe || "")));
+  $("sousTitre").textContent = tickets.length ? `· ${tickets.length} client${tickets.length > 1 ? "s" : ""}` : "";
+  const g = $("grille");
+  if (!tickets.length) { g.innerHTML = '<div class="vide">Aucun ticket en attente 🍏</div>'; dejaVus = new Set(); return; }
+  const vus = new Set();
+  g.innerHTML = tickets.map(t => {
+    const id = t.id || t.misDeCoteLe; vus.add(id);
+    const L = t.lignes || [], hv = L.some(l => !estVin(l)), v = L.some(estVin);
+    const total = arrondi((hv ? sommeFruits(L) : 0) + (v ? sommeVins(L) : 0));
+    const heure = t.misDeCoteLe ? new Date(t.misDeCoteLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+    const lignes = [...L.filter(l => !estVin(l)), ...L.filter(estVin)].map(l => `<li class="${estVin(l) ? "vin" : ""}"><span class="n">${esc(l.nom)}
+        <span class="q">${l.mode === "kg" ? String(l.quantite).replace(".", ",") + " kg" : "× " + l.quantite}</span></span><b>${euro(l.total)}</b></li>`).join("");
+    const nouveau = dejaVus && !dejaVus.has(id);
+    return `<article class="ticket${nouveau ? " nouveau" : ""}">
+      <div class="t-tete"><span class="t-nom">${esc(nomTicket(t))}</span><span class="t-total">${euro(total)}</span></div>
+      <div class="t-info">${t.nom && t.anniv ? esc(t.nom) + " · " : ""}Mis de côté à ${heure} · ${L.length} article${L.length > 1 ? "s" : ""}</div>
+      <div class="t-st">${hv ? `<span>🍎 Fruits Verger Foucault ${euro(sommeFruits(L))}</span>` : ""}${v ? `<span class="vin">🍷 Vins ${euro(sommeVins(L))}</span>` : ""}</div>
+      ${(t.dejaRegle || []).map(r => `<div class="t-regle">✓ ${r.partie === "vins" ? "Vins" : "Fruits"} déjà réglés (${euro(r.montant)})</div>`).join("")}
+      <ul>${lignes}</ul></article>`;
+  }).join("");
+  dejaVus = vus;
+}
+function montrer() {
+  const c = conf();
+  $("connexion").hidden = !!c; $("vueTickets").hidden = !c;
+  if (!c) { $("etat").textContent = ""; return; }
+  try { const o = JSON.parse(localStorage.getItem(CLE_CACHE)); if (o) dessiner(o); } catch (e) {}
+}
+$("cConnecter").onclick = async () => {
+  const apiKey = $("cApiKey").value.trim(), projectId = $("cProjet").value.trim(), email = $("cEmail").value.trim(), mdp = $("cMdp").value;
+  if (!apiKey || !projectId || !email || !mdp) { $("cErreur").textContent = "Remplis les quatre champs."; return; }
+  $("cErreur").textContent = ""; $("cConnecter").disabled = true;
+  try {
+    const r = await appel(U.auth(apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: mdp, returnSecureToken: true }) });
+    jeton = r.idToken; expire = Date.now() + 3300000;
+    localStorage.setItem(CLE_CONF, JSON.stringify({ apiKey, projectId, email, refreshToken: r.refreshToken }));
+    $("cMdp").value = ""; montrer(); lire();
+  } catch (e) {
+    $("cErreur").textContent = /API key/i.test(e.message) ? "Clé API incorrecte." : /INVALID|PASSWORD|EMAIL/.test(e.message) ? "E-mail ou mot de passe incorrect." : "Connexion impossible : " + e.message;
+  } finally { $("cConnecter").disabled = false; }
+};
+$("cMdp").onkeydown = e => { if (e.key === "Enter") $("cConnecter").click(); };
+let okDeco = false;
+$("btnDeco").onclick = () => {
+  if (!okDeco) { okDeco = true; $("btnDeco").textContent = "Confirmer la déconnexion ?"; setTimeout(() => { okDeco = false; $("btnDeco").textContent = "Déconnecter cet écran"; }, 3000); return; }
+  localStorage.removeItem(CLE_CONF); localStorage.removeItem(CLE_CACHE); jeton = null; okDeco = false; $("btnDeco").textContent = "Déconnecter cet écran"; montrer();
+};
+const majTheme = () => $("btnTheme").textContent = document.documentElement.classList.contains("sombre") ? "☀️" : "🌙";
+$("btnTheme").onclick = () => { const s = document.documentElement.classList.toggle("sombre"); localStorage.setItem("vf_theme", s ? "sombre" : "clair"); majTheme(); };
+$("btnEcran").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+majTheme(); montrer(); lire();
+setInterval(() => { if (!document.hidden) lire(); }, 4000);
+window.addEventListener("online", lire);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
