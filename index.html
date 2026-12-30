@@ -565,6 +565,10 @@
     <button class="btn-secondaire" id="btnRestaurer">📂 Restaurer</button>
     <input type="file" id="fichierRestaurer" accept=".json,application/json" hidden>
   </div>
+  <div class="sauvegarde">
+    <div class="s-txt"><b>📺 Écran des clients</b><span>Ce que les clients voient sur le second écran (tickets en attente). Sur l'appareil branché à l'écran, ouvrir : <b>jonathanfclt.github.io/caisse-vergers-foucault/ecran.html</b></span></div>
+    <a class="btn-principal" href="ecran.html" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:10px;white-space:nowrap;min-height:48px">📺 Voir l'écran clients</a>
+  </div>
 </main>
 
 <main id="vueArticles" class="vue">
@@ -1144,7 +1148,7 @@ function dessinerListe() {
       <div class="ca-st">${hv ? `<span>🍎 Fruits Verger Foucault ${euro(hv)}</span>` : ""}${v ? `<span>🍷 Vins ${euro(v)}</span>` : ""}</div>
       ${(t.dejaRegle || []).map(r => `<div class="ca-info" style="color:var(--vert);font-weight:700">✓ ${r.partie === "vins" ? "Vins" : "Fruits Verger Foucault"} déjà réglés (${euro(r.montant)}, ${r.mode.toLowerCase()})</div>`).join("")}
       <ul></ul>
-      <div class="ca-actions"><button class="btn-encaisser">💶 Encaisser</button><button class="btn-secondaire">▶ Reprendre</button><button class="btn-danger">Supprimer</button></div>`;
+      <div class="ca-actions"><button class="btn-secondaire">▶ Reprendre</button><button class="btn-danger">🗑 Supprimer le ticket</button></div>`;
     c.querySelector(".anniv").textContent = nomTicket(t);
     c.querySelector(".ca-nom").textContent = t.nom && t.anniv ? "🎂 " + t.anniv : "";
     const ul = c.querySelector("ul");
@@ -1153,13 +1157,16 @@ function dessinerListe() {
       li.textContent = `${l.nom} : ${qteTexte(l.quantite, l.mode)} = ${euro(l.total)}`;
       ul.append(li);
     }
-    const [bE, bR, bS] = c.querySelectorAll(".ca-actions button");
-    bE.onclick = () => ouvrirEncaissement({ lignes: t.lignes, meta: t, attenteId: t.id });
+    const [bR, bS] = c.querySelectorAll(".ca-actions button");
     bR.onclick = () => reprendre(t.id);
     let confirmer = false;
     bS.onclick = () => {
-      if (!confirmer) { confirmer = true; bS.textContent = "Confirmer ?"; setTimeout(() => { confirmer = false; bS.textContent = "Supprimer"; }, 3000); return; }
+      if (!confirmer) { confirmer = true; bS.textContent = "Confirmer la suppression ?"; setTimeout(() => { confirmer = false; bS.textContent = "🗑 Supprimer le ticket"; }, 3000); return; }
+      // Trace du ticket supprimé dans la base en ligne (ignorée par les statistiques du Bilan),
+      // puis retrait de la tablette et de l'écran des clients (liste « _attente » republiée).
+      SuppressionsEnLigne.ajouter({ ...t, supprimeLe: new Date().toISOString(), lieu });
       attente = attente.filter(x => x.id !== t.id); ecrire(CLE_ATTENTE, attente);
+      toast(`🗑 Ticket ${nomTicket(t)} supprimé`);
       dessinerListe(); afficherEntete();
     };
     z.append(c);
@@ -1625,6 +1632,31 @@ const ArticlesEnLigne = (() => {
   setInterval(synchroniser, 5 * 60000);
   setTimeout(synchroniser, 2000);
   return (window.vfArticlesEnLigne = { envoyer, synchroniser });
+})();
+
+// ----- Tickets en attente supprimés : gardés en ligne pour trace (documents « _supprime_… ») -----
+const SuppressionsEnLigne = (() => {
+  const CLE_FILE_S = "vf_suppressions_a_envoyer";
+  const file = () => lire(CLE_FILE_S, []);
+  let enCours = false;
+  function ajouter(t) { ecrire(CLE_FILE_S, [...file(), t]); envoyer(); }
+  async function envoyer() {
+    const c = Synchro.conf();
+    if (enCours || !file().length || !c || !c.refreshToken || !navigator.onLine) return;
+    enCours = true;
+    try {
+      while (file().length) {
+        const t = file()[0];
+        await Synchro.ecrireReglage("_supprime_" + t.id, t);
+        ecrire(CLE_FILE_S, file().slice(1));
+      }
+    } catch (e) { console.warn("Suppression en ligne", e); }
+    finally { enCours = false; }
+  }
+  window.addEventListener("online", envoyer);
+  setInterval(envoyer, 30000);
+  setTimeout(envoyer, 2500);
+  return { ajouter, envoyer };
 })();
 
 // ----- Tickets en attente visibles sur un 2e écran (page ecran.html, lecture seule) -----
