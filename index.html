@@ -666,9 +666,9 @@
 
 <script>
 const CLE = "vf_articles_v4";
-const CATEGORIES = ["Pommes", "Poires", "Jus de pomme", "Pommes de terre", "Miel", "Vins rosés", "Vins blancs", "Autres"];
+const CATEGORIES = ["Pommes", "Poires", "Jus de pomme", "Pommes de terre", "Miel", "Vins pétillants", "Vins tranquilles", "Autres"];
 const ICONES = { "Pommes": "🍎", "Poires": "🍐", "Jus de pomme": "🧃", "Pommes de terre": "🥔",
-  "Vins rosés": "🍷", "Vins blancs": "🥂", "Miel": "🍯", "Autres": "🧺" };
+  "Vins pétillants": "🍾", "Vins tranquilles": "🍷", "Vins rosés": "🍷", "Vins blancs": "🥂", "Miel": "🍯", "Autres": "🧺" };
 const COULEURS = ["#c0392b", "#e67e22", "#d4ac0d", "#3f6b2a", "#8e5a2b", "#7d3c98", "#2e86c1", "#566573"];
 
 // Tarifs fournis par Jonathan le 06/12/2026.
@@ -681,15 +681,15 @@ const EXEMPLES = [
   ["Jus de pomme BIB 3 L", "Jus de pomme", "unite", 6.50, "#e67e22"],
   ["Jus de pomme pétillant 75 cl", "Jus de pomme", "unite", 3.50, "#2e86c1"],
   ["Miel 500 g (pot)", "Miel", "unite", 8.00, "#d4ac0d"],
-  ["Rosé BIB 10 L", "Vins rosés", "unite", 20.00, "#c0392b"],
-  ["Rosé demi-sec (carton de 6)", "Vins rosés", "unite", 27.00, "#c0392b"],
-  ["Rosé demi-sec (bouteille)", "Vins rosés", "unite", 4.30, "#c0392b"],
-  ["Rosé brut (carton de 6)", "Vins rosés", "unite", 27.00, "#7d3c98"],
-  ["Rosé brut (bouteille)", "Vins rosés", "unite", 4.30, "#7d3c98"],
-  ["Blanc demi-sec (carton de 6)", "Vins blancs", "unite", 27.00, "#d4ac0d"],
-  ["Blanc demi-sec (bouteille)", "Vins blancs", "unite", 4.30, "#d4ac0d"],
-  ["Blanc brut (carton de 6)", "Vins blancs", "unite", 27.00, "#3f6b2a"],
-  ["Blanc brut (bouteille)", "Vins blancs", "unite", 4.30, "#3f6b2a"],
+  ["Rosé BIB 10 L", "Vins tranquilles", "unite", 20.00, "#c0392b"],
+  ["Rosé demi-sec (carton de 6)", "Vins pétillants", "unite", 27.00, "#c0392b"],
+  ["Rosé demi-sec (bouteille)", "Vins pétillants", "unite", 4.30, "#c0392b"],
+  ["Rosé brut (carton de 6)", "Vins pétillants", "unite", 27.00, "#7d3c98"],
+  ["Rosé brut (bouteille)", "Vins pétillants", "unite", 4.30, "#7d3c98"],
+  ["Blanc demi-sec (carton de 6)", "Vins pétillants", "unite", 27.00, "#d4ac0d"],
+  ["Blanc demi-sec (bouteille)", "Vins pétillants", "unite", 4.30, "#d4ac0d"],
+  ["Blanc brut (carton de 6)", "Vins pétillants", "unite", 27.00, "#3f6b2a"],
+  ["Blanc brut (bouteille)", "Vins pétillants", "unite", 4.30, "#3f6b2a"],
   ["Filet paragrêle (morceau)", "Autres", "unite", 15.00, "#566573"],
 ];
 
@@ -698,7 +698,16 @@ function nouvelId() { return Date.now().toString(36) + Math.random().toString(36
 function charger() {
   try {
     const brut = localStorage.getItem(CLE);
-    if (brut) return JSON.parse(brut);
+    if (brut) {
+      const liste = JSON.parse(brut);
+      // 30/12/2026 : « Vins rosés / Vins blancs » remplacées par « Vins pétillants / Vins tranquilles »
+      // (les BIB sont des vins tranquilles, les bouteilles et cartons brut / demi-sec des pétillants).
+      let change = false;
+      liste.forEach(a => { if (a.categorie === "Vins rosés" || a.categorie === "Vins blancs") {
+        a.categorie = /BIB/i.test(a.nom) ? "Vins tranquilles" : "Vins pétillants"; change = true; } });
+      if (change) localStorage.setItem(CLE, JSON.stringify(liste));
+      return liste;
+    }
   } catch (e) { console.warn("Lecture impossible", e); }
   const articles = EXEMPLES.map(([nom, categorie, mode, prix, couleur], i) =>
     ({ id: nouvelId() + i, nom, categorie, mode, prix, couleur, actif: true }));
