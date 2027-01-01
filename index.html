@@ -104,6 +104,8 @@
   nav.menu { display: flex; gap: 6px; background: rgba(0,0,0,.18); padding: 5px; border-radius: 12px; }
   nav.menu button { background: transparent; color: #fff; font-weight: 600; min-height: 44px; padding: 8px 16px; }
   nav.menu button.actif { background: #fff; color: #2b4a1d; }
+  nav.menu .nav-lien { color: #fff; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; }
+  nav.menu .nav-lien:active { background: rgba(255,255,255,.2); }
   .sel-lieu { width: auto; min-height: 46px; padding: 6px 40px 6px 14px; font: inherit; font-weight: 700; font-size: 17px;
               background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%232b4a1d' stroke-width='2.5' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;
               color: #2b4a1d; border: 2px solid #ffe14d; border-radius: 10px; appearance: none; -webkit-appearance: none; cursor: pointer; }
@@ -499,6 +501,7 @@
     <nav class="menu">
       <button data-vue="vueCaisse" class="actif">🧾 Caisse</button>
       <button data-vue="vueArticles">📋 Articles</button>
+      <a class="nav-lien" href="ecran.html" target="_blank" rel="noopener" title="Ouvrir l'écran des clients (tickets en attente)">📺 Écran clients</a>
     </nav>
     <button class="pill-sync off" id="pillSync" hidden>☁️</button>
     <button class="btn-theme" id="btnTheme">🌙 Mode sombre</button>
