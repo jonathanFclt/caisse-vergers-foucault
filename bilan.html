@@ -752,13 +752,18 @@ function afficherBilan() {
   const clientsDe = ls => new Set(ls.map(v => v.ticketId || v.id)).size;
   const nbClients = clientsDe(V);
   const panier = nbClients ? arrondi(total / nbClients) : 0;
+  // Panier fruits (compte Vincent Foucault) : total fruits ÷ clients ayant acheté des fruits.
+  const clientsFruits = ls => clientsDe(ls.filter(v => (v.totalHorsVins || 0) > 0));
+  const panierFruitsDe = ls => { const n = clientsFruits(ls); return n ? arrondi(ls.reduce((s, v) => s + (v.totalHorsVins || 0), 0) / n) : 0; };
+  const panierFruits = panierFruitsDe(V);
   const pct = (a, b) => b ? Math.round(a / b * 100) + " %" : "—";
   let html = `<div class="tuiles">
     <div class="tuile principale"><div class="t-lib">Chiffre d'affaires</div><div class="t-val">${euro(total)}</div><div class="t-sous">${V.length} encaissement${V.length > 1 ? "s" : ""}</div></div>
     <div class="tuile"><div class="t-lib">🍎 Fruits Verger Foucault</div><div class="t-val">${euro(hv)}</div><div class="t-sous">${pct(hv, total)} du total</div></div>
     <div class="tuile"><div class="t-lib">🍷 Vins</div><div class="t-val">${euro(vi)}</div><div class="t-sous">${pct(vi, total)} du total</div></div>
     <div class="tuile"><div class="t-lib">Clients</div><div class="t-val">${nbClients}</div><div class="t-sous">tickets réglés</div></div>
-    <div class="tuile"><div class="t-lib">Panier moyen</div><div class="t-val">${euro(panier)}</div><div class="t-sous">par client</div></div>
+    <div class="tuile"><div class="t-lib">🍎 Panier moyen fruits</div><div class="t-val">${euro(panierFruits)}</div><div class="t-sous">compte Vincent Foucault</div></div>
+    <div class="tuile"><div class="t-lib">Panier moyen global</div><div class="t-val">${euro(panier)}</div><div class="t-sous">fruits + vins, par client</div></div>
   </div><div class="blocs">`;
 
   // --- marché / magasin ---
@@ -766,11 +771,11 @@ function afficherBilan() {
     const ligneLieu = L => { const w = V.filter(v => v.lieu === L), t = arrondi(w.reduce((s, v) => s + v.total, 0));
       return `<tr><td>${lieuTexte(L)}</td><td class="n">${clientsDe(w)}</td>
         <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalHorsVins || 0), 0)))}</td>
-        <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalVins || 0), 0)))}</td><td class="n"><b>${euro(t)}</b></td><td class="n">${clientsDe(w) ? euro(arrondi(t / clientsDe(w))) : "—"}</td><td class="n">${pct(t, total)}</td></tr>`; };
+        <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalVins || 0), 0)))}</td><td class="n"><b>${euro(t)}</b></td><td class="n">${clientsFruits(w) ? euro(panierFruitsDe(w)) : "—"}</td><td class="n">${clientsDe(w) ? euro(arrondi(t / clientsDe(w))) : "—"}</td><td class="n">${pct(t, total)}</td></tr>`; };
     html += `<div class="bloc"><h3>Par lieu de vente</h3><table class="tab">
-      <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Fruits</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Panier moyen</th><th class="n">Part</th></tr>
+      <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Fruits</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Panier fruits</th><th class="n">Panier global</th><th class="n">Part</th></tr>
       ${Object.keys(LIEUX).map(ligneLieu).join("")}
-      <tr><td><b>Tous les lieux</b></td><td class="n"><b>${nbClients}</b></td><td class="n">${euro(hv)}</td><td class="n">${euro(vi)}</td><td class="n"><b>${euro(total)}</b></td><td class="n"><b>${euro(panier)}</b></td><td class="n">100 %</td></tr></table></div>`;
+      <tr><td><b>Tous les lieux</b></td><td class="n"><b>${nbClients}</b></td><td class="n">${euro(hv)}</td><td class="n">${euro(vi)}</td><td class="n"><b>${euro(total)}</b></td><td class="n"><b>${euro(panierFruits)}</b></td><td class="n"><b>${euro(panier)}</b></td><td class="n">100 %</td></tr></table></div>`;
   }
 
   // --- encaissements (espèces / chèques) ---
