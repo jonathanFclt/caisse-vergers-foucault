@@ -1181,7 +1181,7 @@ function dessinerListe() {
       ecrire(CLE_VENTES, ventes);
       if (ids.length) Synchro.ajouter(ids);
       attente = attente.filter(x => x.id !== t.id); ecrire(CLE_ATTENTE, attente);
-      toast(`🗑 Ticket ${nomTicket(t)} supprimé et compté dans les ventes (${euro(totalTicket(t.lignes))})`);
+      toast(`🗑 Ticket ${nomTicket(t)} supprimé`);
       dessinerListe(); afficherEntete();
     };
     z.append(c);
