@@ -23,28 +23,36 @@
   .etat.alerte { background:#fff3; padding:4px 10px; border-radius:20px; }
   button { font:inherit; border:0; border-radius:10px; padding:10px 16px; cursor:pointer; }
   .btn-h { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); min-height:44px; }
-  main { padding:18px; }
-  .grille { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; align-items:start; }
-  .ticket { background:var(--blanc); border:1px solid var(--bord); border-top:6px solid var(--vert); border-radius:14px; padding:14px 16px; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+  html, body { height:100%; overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  header { flex:none; }
+  main { flex:1; min-height:0; padding:1.2vmin; display:flex; flex-direction:column; }
+  #vueTickets { flex:1; min-height:0; display:flex; flex-direction:column; }
+  #vueTickets[hidden] { display:none !important; }
+  /* Tout doit tenir à l'écran : la taille du texte (--k) et le nombre de colonnes sont calculés pour remplir l'écran sans défilement. */
+  .zone { flex:1; min-height:0; overflow:hidden; }
+  .grille { --k:1; font-size:calc(18px * var(--k)); display:grid; grid-template-columns:repeat(var(--col,3),minmax(0,1fr)); gap:calc(14px * var(--k)); align-items:start; }
+  .ticket { background:var(--blanc); border:1px solid var(--bord); border-top:.33em solid var(--vert); border-radius:.75em; padding:.7em .85em; box-shadow:0 2px 6px rgba(0,0,0,.06); min-width:0; }
   .ticket.nouveau { animation:arrive 1.2s ease-out; }
   @keyframes arrive { from { transform:scale(.96); box-shadow:0 0 0 6px color-mix(in srgb,var(--vert) 50%,transparent); } }
-  .t-tete { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
-  .t-nom { font-size:30px; font-weight:800; }
-  .t-total { font-size:30px; font-weight:800; color:var(--vert); white-space:nowrap; }
-  .t-info { color:var(--gris); font-size:15px; margin:2px 0 8px; }
-  .deux { background:color-mix(in srgb,var(--vin) 12%,var(--blanc)); color:var(--texte); font-weight:700; font-size:15px; border-radius:8px; padding:5px 10px; margin-bottom:8px; }
-  .compte { border:2px solid var(--c); border-radius:10px; margin-top:10px; overflow:hidden; }
+  .t-tete { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; column-gap:.5em; }
+  .t-nom { font-size:1.65em; font-weight:800; white-space:nowrap; }
+  .t-total { font-size:1.65em; font-weight:800; color:var(--vert); white-space:nowrap; }
+  .t-info { color:var(--gris); font-size:.8em; margin:.1em 0 .4em; }
+  .deux { background:color-mix(in srgb,var(--vin) 12%,var(--blanc)); color:var(--texte); font-weight:700; font-size:.8em; border-radius:.5em; padding:.3em .6em; margin-bottom:.4em; }
+  .compte { border:2px solid var(--c); border-radius:.55em; margin-top:.5em; overflow:hidden; }
   .compte.fruits { --c:var(--vert); } .compte.vins { --c:var(--vin); }
-  .c-tete { display:flex; justify-content:space-between; gap:10px; background:var(--c); color:#fff; font-weight:700; font-size:18px; padding:6px 10px; }
-  .c-tete b { font-size:22px; }
-  .c-tete small { display:block; font-weight:500; font-size:14px; opacity:.9; }
-  .c-note { font-size:13px; color:var(--gris); padding:4px 10px 0; text-align:right; }
-  .compte ul { border-top:0; margin:0; padding:2px 10px; }
+  .c-tete { display:flex; justify-content:space-between; gap:.5em; background:var(--c); color:#fff; font-weight:700; font-size:1em; padding:.3em .55em; }
+  .c-tete b { font-size:1.2em; white-space:nowrap; }
+  .c-tete small { display:block; font-weight:500; font-size:.75em; opacity:.9; }
+  .c-note { font-size:.72em; color:var(--gris); padding:.2em .55em 0; text-align:right; }
+  .compte ul { margin:0; padding:.1em .55em; }
   .compte li:last-child { border-bottom:0; }
-  .t-regle { color:var(--vert); font-weight:700; font-size:15px; }
+  .t-regle { color:var(--vert); font-weight:700; font-size:.8em; }
   ul { list-style:none; margin:0; padding:0; }
-  li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px dashed var(--bord); font-size:17px; }
-  li .q { color:var(--gris); font-size:15px; }
+  li { display:flex; justify-content:space-between; gap:.5em; padding:.25em 0; border-bottom:1px dashed var(--bord); font-size:.92em; }
+  li .q { color:var(--gris); font-size:.85em; }
+  .btn-deco { font-size:13px !important; min-height:44px; }
   .vide { text-align:center; color:var(--gris); font-size:24px; padding:80px 20px; }
   .connexion { max-width:520px; margin:30px auto; background:var(--blanc); border:1px solid var(--bord); border-radius:14px; padding:20px; }
   .connexion h2 { margin-top:0; }
@@ -52,8 +60,6 @@
   .connexion input { width:100%; font:inherit; padding:10px; border:1px solid var(--bord); border-radius:8px; background:var(--blanc); color:var(--texte); }
   .btn-principal { background:var(--vert); color:#fff; font-weight:600; margin-top:14px; width:100%; }
   .erreur { color:var(--rouge); min-height:1.2em; margin-top:8px; font-size:15px; }
-  .pied { margin-top:24px; text-align:center; }
-  .lien { background:none; color:var(--gris); text-decoration:underline; font-size:14px; }
 </style>
 </head>
 <body>
@@ -79,6 +85,7 @@
   <ellipse cx="58" cy="84" rx="14" ry="24" fill="#fff" opacity=".35" transform="rotate(-25 58 84)"/>
 </svg> Tickets en attente <small id="sousTitre"></small></h1>
   <span class="etat" id="etat"></span>
+  <button class="btn-h btn-deco" id="btnDeco" title="Déconnecter cet écran" hidden>⏏</button>
   <button class="btn-h" id="btnEcran" title="Plein écran">⛶</button>
   <button class="btn-h" id="btnTheme" title="Mode sombre"></button>
 </header>
@@ -94,8 +101,7 @@
     <div class="erreur" id="cErreur"></div>
   </section>
   <section id="vueTickets" hidden>
-    <div class="grille" id="grille"></div>
-    <div class="pied"><button class="lien" id="btnDeco">Déconnecter cet écran</button></div>
+    <div class="zone" id="zone"><div class="grille" id="grille"></div></div>
   </section>
 </main>
 <script>
@@ -155,11 +161,35 @@ function majEtat() {
     : derniereMaj ? "● à jour " + derniereMaj.toLocaleTimeString("fr-FR") : "";
 }
 function nomTicket(t) { return t.nom ? t.nom : t.anniv ? `🎂 ${t.anniv}` : `Client n°${t.numero}`; }
+let dernierRendu = "";
+// Choisit le nombre de colonnes et la taille du texte pour que tous les tickets tiennent à l'écran.
+function ajuster() {
+  const z = $("zone"), g = $("grille");
+  if (!z || !g.children.length) return;
+  const n = g.children.length, H = z.clientHeight, W = z.clientWidth;
+  if (!H || !W) return;
+  const tient = () => g.scrollHeight <= H + 1 && g.scrollWidth <= W + 1
+    && [...g.querySelectorAll(".ticket, .t-tete, li, .c-tete")].every(e => e.scrollWidth <= e.clientWidth + 1);
+  let meilleur = { k: 0.25, col: Math.min(n, 6) };
+  for (let col = 1; col <= Math.min(n, 8); col++) {
+    g.style.setProperty("--col", col);
+    let bas = 0.25, haut = 2.2;
+    g.style.setProperty("--k", bas);
+    if (!tient()) continue;
+    for (let i = 0; i < 12; i++) { const m = (bas + haut) / 2; g.style.setProperty("--k", m); if (tient()) bas = m; else haut = m; }
+    if (bas > meilleur.k) meilleur = { k: bas, col };
+  }
+  g.style.setProperty("--col", meilleur.col); g.style.setProperty("--k", meilleur.k);
+}
+window.addEventListener("resize", () => { clearTimeout(ajuster.t); ajuster.t = setTimeout(ajuster, 150); });
 function dessiner(obj) {
+  const cle = JSON.stringify(obj.tickets || []);
+  if (cle === dernierRendu && $("grille").children.length) return;
+  dernierRendu = cle;
   const tickets = [...(obj.tickets || [])].sort((a, b) => String(a.misDeCoteLe || "").localeCompare(String(b.misDeCoteLe || "")));
   $("sousTitre").textContent = tickets.length ? `· ${tickets.length} client${tickets.length > 1 ? "s" : ""}` : "";
   const g = $("grille");
-  if (!tickets.length) { g.innerHTML = '<div class="vide">Aucun ticket en attente 🍏</div>'; dejaVus = new Set(); return; }
+  if (!tickets.length) { g.style.setProperty("--col", 1); g.style.setProperty("--k", 1); g.innerHTML = '<div class="vide">Aucun ticket en attente 🍏</div>'; dejaVus = new Set(); return; }
   const vus = new Set();
   g.innerHTML = tickets.map(t => {
     const id = t.id || t.misDeCoteLe; vus.add(id);
@@ -181,10 +211,12 @@ function dessiner(obj) {
     </article>`;
   }).join("");
   dejaVus = vus;
+  ajuster();
 }
 function montrer() {
   const c = conf();
-  $("connexion").hidden = !!c; $("vueTickets").hidden = !c;
+  $("connexion").hidden = !!c; $("vueTickets").hidden = !c; $("btnDeco").hidden = !c;
+  document.body.style.overflow = c ? "hidden" : "auto"; document.documentElement.style.overflow = c ? "hidden" : "auto";
   if (!c) { $("etat").textContent = ""; return; }
   try { const o = JSON.parse(localStorage.getItem(CLE_CACHE)); if (o) dessiner(o); } catch (e) {}
 }
@@ -204,8 +236,8 @@ $("cConnecter").onclick = async () => {
 $("cMdp").onkeydown = e => { if (e.key === "Enter") $("cConnecter").click(); };
 let okDeco = false;
 $("btnDeco").onclick = () => {
-  if (!okDeco) { okDeco = true; $("btnDeco").textContent = "Confirmer la déconnexion ?"; setTimeout(() => { okDeco = false; $("btnDeco").textContent = "Déconnecter cet écran"; }, 3000); return; }
-  localStorage.removeItem(CLE_CONF); localStorage.removeItem(CLE_CACHE); jeton = null; okDeco = false; $("btnDeco").textContent = "Déconnecter cet écran"; montrer();
+  if (!okDeco) { okDeco = true; $("btnDeco").textContent = "Déconnecter ?"; setTimeout(() => { okDeco = false; $("btnDeco").textContent = "⏏"; }, 3000); return; }
+  localStorage.removeItem(CLE_CONF); localStorage.removeItem(CLE_CACHE); jeton = null; okDeco = false; $("btnDeco").textContent = "⏏"; montrer();
 };
 const majTheme = () => $("btnTheme").textContent = document.documentElement.classList.contains("sombre") ? "☀️" : "🌙";
 $("btnTheme").onclick = () => { const s = document.documentElement.classList.toggle("sombre"); localStorage.setItem("vf_theme", s ? "sombre" : "clair"); majTheme(); };
