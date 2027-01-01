@@ -772,7 +772,7 @@ function afficherBilan() {
       return `<tr><td>${lieuTexte(L)}</td><td class="n">${clientsDe(w)}</td>
         <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalHorsVins || 0), 0)))}</td>
         <td class="n">${euro(arrondi(w.reduce((s, v) => s + (v.totalVins || 0), 0)))}</td><td class="n"><b>${euro(t)}</b></td><td class="n">${clientsFruits(w) ? euro(panierFruitsDe(w)) : "—"}</td><td class="n">${clientsDe(w) ? euro(arrondi(t / clientsDe(w))) : "—"}</td><td class="n">${pct(t, total)}</td></tr>`; };
-    html += `<div class="bloc"><h3>Par lieu de vente</h3><table class="tab">
+    html += `<div class="bloc large"><h3>Par lieu de vente</h3><table class="tab">
       <tr><th>Lieu</th><th class="n">Clients</th><th class="n">Fruits</th><th class="n">Vins</th><th class="n">Total</th><th class="n">Panier fruits</th><th class="n">Panier global</th><th class="n">Part</th></tr>
       ${Object.keys(LIEUX).map(ligneLieu).join("")}
       <tr><td><b>Tous les lieux</b></td><td class="n"><b>${nbClients}</b></td><td class="n">${euro(hv)}</td><td class="n">${euro(vi)}</td><td class="n"><b>${euro(total)}</b></td><td class="n"><b>${euro(panierFruits)}</b></td><td class="n"><b>${euro(panier)}</b></td><td class="n">100 %</td></tr></table></div>`;
