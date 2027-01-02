@@ -37,7 +37,10 @@
   @keyframes arrive { from { transform:scale(.96); box-shadow:0 0 0 6px color-mix(in srgb,var(--vert) 50%,transparent); } }
   .t-tete { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; column-gap:.5em; }
   .t-nom { font-size:1.65em; font-weight:800; white-space:nowrap; }
-  .t-total { font-size:1.65em; font-weight:800; color:var(--vert); white-space:nowrap; }
+  .t-pied { margin-top:.55em; padding-top:.45em; border-top:2px dashed var(--bord); display:grid; grid-template-columns:1fr auto; align-items:end; column-gap:.5em; font-size:.95em; }
+  .t-pied .tp-lib { color:var(--gris); font-weight:700; }
+  .t-pied .tp-lib small { display:block; font-weight:500; font-size:.8em; }
+  .t-pied b { font-size:1.15em; white-space:nowrap; }
   .t-info { color:var(--gris); font-size:.8em; margin:.1em 0 .4em; }
   .deux { background:color-mix(in srgb,var(--vin) 12%,var(--blanc)); color:var(--texte); font-weight:700; font-size:.8em; border-radius:.5em; padding:.3em .6em; margin-bottom:.4em; }
   .compte { border:2px solid var(--c); border-radius:.55em; margin-top:.5em; overflow:hidden; }
@@ -174,7 +177,7 @@ function ajuster() {
   const n = g.children.length, H = z.clientHeight, W = z.clientWidth;
   if (!H || !W) return;
   const tient = () => g.scrollHeight <= H + 1 && g.scrollWidth <= W + 1
-    && [...g.querySelectorAll(".ticket, .t-tete, li, .c-tete")].every(e => e.scrollWidth <= e.clientWidth + 1);
+    && [...g.querySelectorAll(".ticket, .t-tete, li, .c-tete, .t-pied")].every(e => e.scrollWidth <= e.clientWidth + 1);
   let meilleur = { k: 0.25, col: Math.min(n, 6) };
   for (let col = 1; col <= Math.min(n, 8); col++) {
     g.style.setProperty("--col", col);
@@ -207,12 +210,15 @@ function dessiner(obj) {
         <div class="c-tete"><span>${titre}</span><b>${euro(montant)}</b></div>${note}<ul>${ls.map(li).join("")}</ul></div>`;
     const nouveau = dejaVus && !dejaVus.has(id);
     return `<article class="ticket${nouveau ? " nouveau" : ""}">
-      <div class="t-tete"><span class="t-nom">${esc(nomTicket(t))}</span><span class="t-total">${euro(total)}</span></div>
+      <div class="t-tete"><span class="t-nom">${esc(nomTicket(t))}</span></div>
       <div class="t-info">${t.nom && t.anniv ? "🎂 " + esc(t.anniv) + " · " : ""}Mis de côté à ${heure} · ${L.length} article${L.length > 1 ? "s" : ""}</div>
       ${hv && v ? '<div class="deux">⚠️ 2 comptes (Vincent Foucault et Cocteaux), à régler séparément</div>' : ""}
       ${(t.dejaRegle || []).map(r => `<div class="t-regle">✓ ${r.partie === "vins" ? "Vins" : "Fruits"} déjà réglés (${euro(r.montant)})</div>`).join("")}
       ${hv ? compte("fruits", "🍎 Fruits Verger Foucault<small>Compte Vincent Foucault</small>", L.filter(l => !estVin(l)), sommeFruits(L), sommeFruits(L) !== brutF ? `<div class="c-note">arrondi, au lieu de ${euro(brutF)}</div>` : "") : ""}
       ${v ? compte("vins", "🍷 Vins<small>Compte Cocteaux</small>", L.filter(estVin), sommeVins(L), "") : ""}
+      <div class="t-pied">${hv && v
+        ? `<span class="tp-lib">Total des 2 comptes<small>${euro(sommeFruits(L))} (fruits) + ${euro(sommeVins(L))} (vins)</small></span><b>${euro(total)}</b>`
+        : `<span class="tp-lib">Total</span><b>${euro(total)}</b>`}</div>
       <button class="btn-clore" data-id="${esc(t.id || "")}">✓ Clôturer le ticket</button>
     </article>`;
   }).join("");
