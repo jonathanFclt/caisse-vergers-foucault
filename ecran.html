@@ -49,6 +49,11 @@
   .compte ul { margin:0; padding:.1em .55em; }
   .compte li:last-child { border-bottom:0; }
   .t-regle { color:var(--vert); font-weight:700; font-size:.8em; }
+  .btn-clore { display:block; width:100%; margin-top:.55em; padding:.45em .6em; font:inherit; font-size:.85em; font-weight:800; cursor:pointer;
+               border-radius:.55em; border:2px solid var(--vert); background:var(--blanc); color:var(--vert); }
+  .btn-clore.confirmer { background:#c0392b; border-color:#c0392b; color:#fff; }
+  .ticket.en-cloture { opacity:.45; }
+  .ticket.en-cloture .btn-clore { border-style:dashed; cursor:default; }
   ul { list-style:none; margin:0; padding:0; }
   li { display:flex; justify-content:space-between; gap:.5em; padding:.25em 0; border-bottom:1px dashed var(--bord); font-size:.92em; }
   li .q { display:block; white-space:nowrap; color:var(--gris); font-size:.85em; }
@@ -208,11 +213,39 @@ function dessiner(obj) {
       ${(t.dejaRegle || []).map(r => `<div class="t-regle">✓ ${r.partie === "vins" ? "Vins" : "Fruits"} déjà réglés (${euro(r.montant)})</div>`).join("")}
       ${hv ? compte("fruits", "🍎 Fruits Verger Foucault<small>Compte Vincent Foucault</small>", L.filter(l => !estVin(l)), sommeFruits(L), sommeFruits(L) !== brutF ? `<div class="c-note">arrondi, au lieu de ${euro(brutF)}</div>` : "") : ""}
       ${v ? compte("vins", "🍷 Vins<small>Compte Cocteaux</small>", L.filter(estVin), sommeVins(L), "") : ""}
+      <button class="btn-clore" data-id="${esc(t.id || "")}">✓ Clôturer le ticket</button>
     </article>`;
   }).join("");
   dejaVus = vus;
+  for (const bt of g.querySelectorAll(".btn-clore")) if (enCloture.has(bt.dataset.id)) marquerEnCloture(bt);
   ajuster();
 }
+// Clôture depuis cet écran : 1er appui = demande de confirmation, 2e appui = demande envoyée à la tablette,
+// qui compte le ticket comme une vente (comme « Supprimer le ticket ») puis le retire de la liste.
+const enCloture = new Set();
+function marquerEnCloture(bt) { bt.closest(".ticket").classList.add("en-cloture"); bt.textContent = "⏳ Clôture en cours…"; bt.disabled = true; }
+async function demanderCloture(id) {
+  const c = conf(), t = await obtenirJeton(), url = U.doc(c.projectId, "_clotures");
+  let demandes = [];
+  try { const d = await appel(url, { headers: { Authorization: "Bearer " + t } }); demandes = JSON.parse(d.fields.json.stringValue).demandes || []; }
+  catch (e) { if (e.status !== 404) throw e; }
+  if (!demandes.some(x => x.id === id)) demandes.push({ id, le: new Date().toISOString() });
+  await appel(url, { method: "PATCH", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { json: { stringValue: JSON.stringify({ maj: new Date().toISOString(), demandes }) }, maj: { timestampValue: new Date().toISOString() } } }) });
+}
+document.addEventListener("click", async e => {
+  const bt = e.target.closest(".btn-clore"); if (!bt || bt.disabled || !bt.dataset.id) return;
+  if (!bt.classList.contains("confirmer")) {
+    bt.classList.add("confirmer"); bt.textContent = "Confirmer la clôture ?";
+    setTimeout(() => { if (!bt.disabled) { bt.classList.remove("confirmer"); bt.textContent = "✓ Clôturer le ticket"; } }, 4000);
+    return;
+  }
+  const id = bt.dataset.id; bt.classList.remove("confirmer"); enCloture.add(id); marquerEnCloture(bt);
+  try { await demanderCloture(id); }
+  catch (err) { enCloture.delete(id); bt.disabled = false; bt.closest(".ticket").classList.remove("en-cloture");
+                bt.textContent = "⚠ Échec, réessayer"; erreur = "Clôture non envoyée"; majEtat(); }
+  setTimeout(() => { enCloture.delete(id); dernierRendu = ""; }, 60000);
+});
 function montrer() {
   const c = conf();
   $("connexion").hidden = !!c; $("vueTickets").hidden = !c; $("btnDeco").hidden = !c;
