@@ -126,6 +126,25 @@
   .zone-articles .carte .nom { font-size: 15px; line-height: 1.2; }
   .zone-articles .carte .prix { font-size: 18px; }
   .zone-articles .carte .prix small { font-size: 13px; }
+  /* Disposition caisse par compte (demande Jonathan 02/01/2027) : fruits en haut, vins en bas */
+  .zone-articles { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+  .compte { border-radius: 16px; padding: 0 10px 10px; border: 2px solid var(--cc); display: flex; flex-direction: column; gap: 8px;
+            background: color-mix(in srgb, var(--cc) 5%, var(--blanc)); }
+  .compte.vins { margin-top: auto; }
+  .compte-titre { margin: 0 -10px; padding: 5px 14px; background: var(--cc); color: #fff; border-radius: 13px 13px 0 0;
+                  font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .compte-titre small { font-weight: 500; opacity: .85; font-size: 13px; }
+  .rangee { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+  .groupe { border-radius: 14px; padding: 6px 8px 8px; display: flex; flex-wrap: wrap; gap: 4px 14px;
+            background: color-mix(in srgb, var(--g) 16%, var(--blanc)); border: 1px solid color-mix(in srgb, var(--g) 45%, var(--bord)); }
+  .groupe .categorie h3 { color: color-mix(in srgb, var(--g) 75%, var(--texte)); }
+  .groupe .carte { background: var(--blanc); border-color: color-mix(in srgb, var(--g) 35%, var(--bord)); }
+  .groupe .carte .ico { position: absolute; right: 6px; bottom: 4px; font-size: 24px; opacity: .9; line-height: 1; }
+  .compte .carte { width: 130px; min-height: 72px; padding: 9px 9px 7px; }
+  .compte .carte .nom { font-size: 14.5px; }
+  .compte .categorie h3 { margin-bottom: 3px; }
+  .groupe.g-max4 .grille { max-width: calc(4 * 130px + 3 * 8px); }
+  :root.sombre .groupe { background: color-mix(in srgb, var(--g) 22%, var(--blanc)); }
   .panneau { background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; padding: 10px 12px;
              display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .ticket-titre { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
@@ -879,6 +898,31 @@ const qteTexte = (q, mode) => mode === "kg"
   ? q.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " kg"
   : q.toLocaleString("fr-FR") + (q > 1 ? " unités" : " unité");
 
+// Disposition de l'écran de caisse : un cadre par compte, des rangées, des groupes de couleur.
+const DISPO_CAISSE = [
+  { compte: "fruits", titre: "🍎 Fruits Verger Foucault", sous: "compte Vincent Foucault", couleur: "#3f6b2a", rangees: [
+    [{ cats: ["Pommes"], g: "#c0392b" }, { cats: ["Jus de pomme"], g: "#d4ac0d" }],
+    [{ cats: ["Poires"], g: "#6b8e23" }, { cats: ["Pommes de terre"], g: "#8e5a2b" }, { cats: ["Miel"], g: "#e0a100" }],
+    [{ cats: ["Autres"], g: "#566573" }],
+  ] },
+  { compte: "vins", titre: "🍷 Vins", sous: "compte Cocteaux", couleur: "#7d3c98", rangees: [
+    [{ cats: ["Vins pétillants"], g: "#7d3c98", max4: true }, { cats: ["Vins tranquilles"], g: "#a93226" }],
+  ] },
+];
+
+function carteCaisse(a) {
+  const b = document.createElement("button");
+  b.className = "carte";
+  b.style.setProperty("--c", a.couleur);
+  const nom = document.createElement("span"); nom.className = "nom"; nom.textContent = a.nom;
+  const prix = document.createElement("span"); prix.className = "prix";
+  prix.innerHTML = `${euro(a.prix)}<small>${a.mode === "kg" ? "/kg" : ""}</small>`;
+  const ico = document.createElement("span"); ico.className = "ico"; ico.textContent = ICONES[a.categorie] || "🧺";
+  b.append(nom, prix, ico);
+  b.onclick = () => { if (ajouterAuTicket(a)) { b.classList.remove("ajoute"); void b.offsetWidth; b.classList.add("ajoute"); } };
+  return b;
+}
+
 function afficherCaisse() {
   const zone = $("caisseArticles");
   zone.innerHTML = "";
@@ -886,26 +930,38 @@ function afficherCaisse() {
   if (!actifs.length) {
     zone.innerHTML = '<div class="vide">Aucun article en vente. Ajoutez-en dans « Articles ».</div>';
   }
-  const cats = [...CATEGORIES, ...new Set(actifs.map(a => a.categorie).filter(c => !CATEGORIES.includes(c)))];
-  for (const cat of cats) {
-    const items = actifs.filter(a => a.categorie === cat).sort((x, y) => x.nom.localeCompare(y.nom, "fr"));
-    if (!items.length) continue;
-    const bloc = document.createElement("section");
-    bloc.className = "categorie";
-    bloc.innerHTML = `<h3><span class="icone">${ICONES[cat] || "🧺"}</span>${cat}</h3><div class="grille"></div>`;
-    const grille = bloc.querySelector(".grille");
-    for (const a of items) {
-      const b = document.createElement("button");
-      b.className = "carte";
-      b.style.setProperty("--c", a.couleur);
-      const nom = document.createElement("span"); nom.className = "nom"; nom.textContent = a.nom;
-      const prix = document.createElement("span"); prix.className = "prix";
-      prix.innerHTML = `${euro(a.prix)}<small>${a.mode === "kg" ? "/kg" : ""}</small>`;
-      b.append(nom, prix);
-      b.onclick = () => { if (ajouterAuTicket(a)) { b.classList.remove("ajoute"); void b.offsetWidth; b.classList.add("ajoute"); } };
-      grille.append(b);
+  // Catégories ajoutées par l'utilisateur : rangée en plus, dans le bon compte.
+  const connues = DISPO_CAISSE.flatMap(c => c.rangees.flat().flatMap(g => g.cats));
+  const autres = [...new Set(actifs.map(a => a.categorie).filter(c => !connues.includes(c)))];
+  for (const compte of DISPO_CAISSE) {
+    const rangees = compte.rangees.map(r => r.slice());
+    const sup = autres.filter(c => /^vin/i.test(c) === (compte.compte === "vins")).map(c => ({ cats: [c], g: "#566573" }));
+    if (sup.length) rangees.push(sup);
+    const cadre = document.createElement("section");
+    cadre.className = "compte " + compte.compte;
+    cadre.style.setProperty("--cc", compte.couleur);
+    cadre.innerHTML = `<div class="compte-titre">${compte.titre} <small>· ${compte.sous}</small></div>`;
+    for (const rangee of rangees) {
+      const ligne = document.createElement("div"); ligne.className = "rangee";
+      for (const grp of rangee) {
+        const groupe = document.createElement("div");
+        groupe.className = "groupe" + (grp.max4 ? " g-max4" : "");
+        groupe.style.setProperty("--g", grp.g);
+        for (const cat of grp.cats) {
+          const items = actifs.filter(a => a.categorie === cat).sort((x, y) => x.nom.localeCompare(y.nom, "fr"));
+          if (!items.length) continue;
+          const bloc = document.createElement("section");
+          bloc.className = "categorie";
+          bloc.innerHTML = `<h3><span class="icone">${ICONES[cat] || "🧺"}</span>${cat}</h3><div class="grille"></div>`;
+          const grille = bloc.querySelector(".grille");
+          for (const a of items) grille.append(carteCaisse(a));
+          groupe.append(bloc);
+        }
+        if (groupe.children.length) ligne.append(groupe);
+      }
+      if (ligne.children.length) cadre.append(ligne);
     }
-    zone.append(bloc);
+    if (cadre.querySelector(".carte")) zone.append(cadre);
   }
   afficherTicket();
 }
