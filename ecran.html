@@ -51,7 +51,7 @@
   .t-regle { color:var(--vert); font-weight:700; font-size:.8em; }
   ul { list-style:none; margin:0; padding:0; }
   li { display:flex; justify-content:space-between; gap:.5em; padding:.25em 0; border-bottom:1px dashed var(--bord); font-size:.92em; }
-  li .q { color:var(--gris); font-size:.85em; }
+  li .q { display:block; white-space:nowrap; color:var(--gris); font-size:.85em; }
   .btn-deco { font-size:13px !important; min-height:44px; }
   .vide { text-align:center; color:var(--gris); font-size:24px; padding:80px 20px; }
   .connexion { max-width:520px; margin:30px auto; background:var(--blanc); border:1px solid var(--bord); border-radius:14px; padding:20px; }
@@ -196,7 +196,7 @@ function dessiner(obj) {
     const L = t.lignes || [], hv = L.some(l => !estVin(l)), v = L.some(estVin);
     const total = arrondi((hv ? sommeFruits(L) : 0) + (v ? sommeVins(L) : 0));
     const heure = t.misDeCoteLe ? new Date(t.misDeCoteLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
-    const li = l => `<li><span class="n">${esc(l.nom)} <span class="q">${l.mode === "kg" ? String(l.quantite).replace(".", ",") + " kg" : "× " + l.quantite}</span></span><b>${euro(l.total)}</b></li>`;
+    const li = l => `<li><span class="n">${esc(l.nom)} <span class="q">${l.mode === "kg" ? String(l.quantite).replace(".", ",") + " kg" + (l.prix != null ? " × " + euro(l.prix) + "/kg" : "") : l.quantite + (l.prix != null ? " × " + euro(l.prix) : "")}</span></span><b>${euro(l.total)}</b></li>`;
     const brutF = arrondi(L.filter(l => !estVin(l)).reduce((s, l) => s + l.total, 0));
     const compte = (cls, titre, ls, montant, note) => `<div class="compte ${cls}">
         <div class="c-tete"><span>${titre}</span><b>${euro(montant)}</b></div>${note}<ul>${ls.map(li).join("")}</ul></div>`;
