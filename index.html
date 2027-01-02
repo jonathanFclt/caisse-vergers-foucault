@@ -258,6 +258,13 @@
   .attente-vide { color: var(--gris); text-align: center; padding: 40px; }
   .doublon { border-top-color: var(--rouge); }
   .fenetre.anniv-f { max-width: 420px; }
+  .ligne-prenom { display: flex; gap: 10px; align-items: stretch; }
+  .ligne-prenom input { flex: 1; min-width: 0; }
+  .btn-micro { flex: 0 0 auto; width: 72px; font-size: 34px; padding: 0; border-radius: 12px; background: var(--blanc);
+               border: 2px solid var(--vert); }
+  .btn-micro.ecoute { background: #c0392b; border-color: #c0392b; animation: ecoute 1s ease-in-out infinite; }
+  @keyframes ecoute { 0%,100% { box-shadow: 0 0 0 0 rgba(192,57,43,.55); } 50% { box-shadow: 0 0 0 10px rgba(192,57,43,0); } }
+  .note-micro { min-height: 20px; color: var(--gris); font-size: 14px; margin-top: 4px; text-align: center; }
   .fenetre input.champ-prenom { width: 100%; font-size: 34px; font-weight: 700; padding: 10px 14px; border: 2px solid var(--vert); border-radius: 10px; text-align: center; }
   .anniv-affiche { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 48px; font-weight: 800;
                    font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
@@ -631,7 +638,11 @@
   <div class="fenetre anniv-f" role="dialog" aria-modal="true">
     <h2>📌 Mettre de côté</h2>
     <p class="note" style="margin:0 0 8px">Prénom du client :</p>
-    <input id="annivNom" class="champ-prenom" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="30" placeholder="ex. Martine">
+    <div class="ligne-prenom">
+      <input id="annivNom" class="champ-prenom" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="30" placeholder="ex. Martine">
+      <button type="button" class="btn-micro" id="annivMicro" title="Dicter le prénom" hidden>🎤</button>
+    </div>
+    <div class="note-micro" id="annivMicroNote"></div>
     <div class="erreur" id="annivErreur"></div>
     <div class="actions">
       <button class="btn-secondaire" id="annivAnnuler">Annuler</button>
@@ -1139,8 +1150,38 @@ function ouvrirAnniv(apres) {
   $("voileAnniv").classList.add("ouvert");
   setTimeout(() => { $("annivNom").focus(); $("annivNom").select(); }, 50);
 }
-function fermerAnniv() { $("voileAnniv").classList.remove("ouvert"); $("annivNom").blur(); }
+function fermerAnniv() { $("voileAnniv").classList.remove("ouvert"); $("annivNom").blur(); if (window.Dictee) Dictee.arreter(); $("annivMicroNote").textContent = ""; }
 $("annivNom").addEventListener("input", () => { $("annivErreur").textContent = ""; anniv.confirmerDoublon = ""; });
+// Dictée du prénom au micro (reconnaissance vocale de Chrome, demande Jonathan 02/01/2027).
+const Dictee = window.Dictee = (() => {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const bt = $("annivMicro"), note = $("annivMicroNote");
+  if (!R) return { arreter() {} };
+  bt.hidden = false;
+  let rec = null;
+  const propre = t => t.trim().replace(/[.,!?;:]+$/g, "").replace(/\s+/g, " ")
+    .split(" ").map(m => m.charAt(0).toLocaleUpperCase("fr-FR") + m.slice(1)).join(" ").slice(0, 30);
+  function arreter() { if (rec) { try { rec.abort(); } catch (e) {} rec = null; } bt.classList.remove("ecoute"); bt.textContent = "🎤"; }
+  bt.onclick = () => {
+    if (rec) { arreter(); note.textContent = ""; return; }
+    if (!navigator.onLine) { note.textContent = "La dictée a besoin d'internet."; return; }
+    rec = new R(); rec.lang = "fr-FR"; rec.interimResults = true; rec.maxAlternatives = 1;
+    bt.classList.add("ecoute"); bt.textContent = "🎙️"; note.textContent = "Je t'écoute… dis le prénom du client.";
+    rec.onresult = e => {
+      const txt = [...e.results].map(r => r[0].transcript).join(" ");
+      $("annivNom").value = propre(txt);
+      $("annivErreur").textContent = ""; anniv.confirmerDoublon = "";
+      if (e.results[e.results.length - 1].isFinal) note.textContent = "✓ Vérifie le prénom, puis « Mettre de côté ».";
+    };
+    rec.onerror = e => {
+      note.textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Autorise le micro pour cette appli (icône cadenas ou réglages Chrome)."
+        : e.error === "no-speech" ? "Je n'ai rien entendu, réessaie." : e.error === "aborted" ? "" : "Dictée impossible, tape le prénom.";
+    };
+    rec.onend = () => { rec = null; bt.classList.remove("ecoute"); bt.textContent = "🎤"; };
+    try { rec.start(); } catch (e) { arreter(); note.textContent = "Dictée impossible, tape le prénom."; }
+  };
+  return { arreter };
+})();
 $("annivAnnuler").onclick = fermerAnniv;
 $("voileAnniv").onclick = e => { if (e.target.id === "voileAnniv") fermerAnniv(); };
 $("annivValider").onclick = () => {
